@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-base: #faf7f2;
+    --bg-surface: #ffffff;
+    --bg-muted: #f2ece1;
+    --border-subtle: #e6dfd3;
+    --text-primary: #26221e;
+    --text-secondary: #686056;
+    --accent: #d97757;
+    --accent-soft: #f9e8e2;
+    --accent-fg: #ffffff;
+    --paper-bg: #fdfaf2;
+    --paper-line: #e4dccb;
+    --paper-margin: #e5989b;
+  }
+
+  .dark {
+    --bg-base: #151412;
+    --bg-surface: #1e1c19;
+    --bg-muted: #282521;
+    --border-subtle: #34302a;
+    --text-primary: #f4efe6;
+    --text-secondary: #a89f93;
+    --accent: #e58869;
+    --accent-soft: #3a261f;
+    --accent-fg: #151412;
+    --paper-bg: #1e1d1a;
+    --paper-line: #2d2b26;
+    --paper-margin: #7f4b4e;
+  }
+
+  [data-accent="sage"] {
+    --accent: #4c8c6a;
+    --accent-soft: #e3f1ea;
+  }
+  .dark[data-accent="sage"] {
+    --accent: #68b08a;
+    --accent-soft: #1d3327;
+  }
+
+  [data-accent="ocean"] {
+    --accent: #3e7cb1;
+    --accent-soft: #e2eef7;
+  }
+  .dark[data-accent="ocean"] {
+    --accent: #629fd4;
+    --accent-soft: #1b2c3b;
+  }
+
+  [data-accent="plum"] {
+    --accent: #8a5a8c;
+    --accent-soft: #f1e6f2;
+  }
+  .dark[data-accent="plum"] {
+    --accent: #b282b5;
+    --accent-soft: #312132;
+  }
+
+  [data-accent="amber"] {
+    --accent: #c9832b;
+    --accent-soft: #f8ecd9;
+  }
+  .dark[data-accent="amber"] {
+    --accent: #e5a34d;
+    --accent-soft: #382a17;
+  }
+
+  html,
+  body {
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.font-serif-display {
+  font-family: 'Playfair Display', Georgia, serif;
+}
+
+.font-handwriting {
+  font-family: 'Kalam', cursive;
+}
+
+.diary-paper {
+  background-color: var(--paper-bg);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent,
+    transparent 31px,
+    var(--paper-line) 31px,
+    var(--paper-line) 32px
+  );
+  line-height: 32px;
+}
+
+.diary-margin-line {
+  border-left: 2px solid var(--paper-margin);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
