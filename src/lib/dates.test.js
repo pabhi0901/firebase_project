@@ -7,6 +7,9 @@ import {
   getPeriodBounds,
   resolveHabitDayStatus,
   calculateHabitStreak,
+  isGoalApplicableOnDate,
+  calculateGoalStreak,
+  calculateOverallStreak,
 } from './dates';
 
 describe('dates & missed rules', () => {
@@ -89,5 +92,55 @@ describe('dates & missed rules', () => {
   it('formats local date keys consistently', () => {
     const d = new Date(2026, 0, 5, 14, 30);
     expect(getLocalDateKey(d)).toBe('2026-01-05');
+  });
+
+  it('tracks individual goal streaks and overall daily consistency streaks', () => {
+    const goal = {
+      id: 'g1',
+      title: 'Read 10 books',
+      period: 'yearly',
+      createdAt: '2026-12-25',
+      deadline: '2026-12-31',
+      status: 'active',
+    };
+    const habit = {
+      id: 'h1',
+      title: 'Walk',
+      schedule: { kind: 'daily' },
+      createdAt: '2026-12-25',
+      status: 'active',
+    };
+    const daysMap = {
+      '2026-12-25': {
+        habitLogs: { h1: { status: 'done', value: 1 } },
+        goalLogs: { g1: { done: true } },
+      },
+      '2026-12-26': {
+        habitLogs: { h1: { status: 'done', value: 1 } },
+        goalLogs: { g1: { done: true } },
+      },
+      '2026-12-27': {
+        habitLogs: { h1: { status: 'done', value: 1 } },
+        goalLogs: { g1: { done: true } },
+      },
+    };
+
+    expect(isGoalApplicableOnDate(goal, '2026-12-27')).toBe(true);
+    const gStreak = calculateGoalStreak({
+      goal,
+      daysMap,
+      todayKey: '2026-12-27',
+      startDateKey: '2026-12-25',
+    });
+    expect(gStreak.current).toBe(3);
+
+    const overall = calculateOverallStreak({
+      habits: [habit],
+      goals: [goal],
+      daysMap,
+      todayKey: '2026-12-27',
+      startDateKey: '2026-12-25',
+    });
+    expect(overall).toBe(3);
   });
 });

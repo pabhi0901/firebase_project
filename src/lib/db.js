@@ -168,6 +168,18 @@ export async function saveDiaryEntryDoc(uid, dateKey, encryptedPayload) {
   );
 }
 
+export async function saveDiaryItemDoc(uid, itemId, data) {
+  const ref = doc(db, 'users', uid, 'diary', itemId);
+  await setDoc(
+    ref,
+    {
+      ...data,
+      updatedAt: new Date().toISOString(),
+    },
+    { merge: true }
+  );
+}
+
 export async function deleteDiaryEntryDoc(uid, dateKey) {
   await deleteDoc(doc(db, 'users', uid, 'diary', dateKey));
 }

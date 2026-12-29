@@ -6,6 +6,7 @@ import AppShell from './AppShell';
 import LoginScreen from '../features/auth/LoginScreen';
 import TodayPage from '../features/today/TodayPage';
 import GoalsPage from '../features/goals/GoalsPage';
+import GoalDetailPage from '../features/goals/GoalDetailPage';
 import InsightsPage from '../features/insights/InsightsPage';
 import DiaryPage from '../features/diary/DiaryPage';
 import SettingsPage from '../features/settings/SettingsPage';
@@ -35,6 +36,7 @@ function ProtectedRoutes() {
         <Route element={<AppShell />}>
           <Route path="/" element={<TodayPage />} />
           <Route path="/goals" element={<GoalsPage />} />
+          <Route path="/goals/:goalId" element={<GoalDetailPage />} />
           <Route path="/insights" element={<InsightsPage />} />
           <Route path="/diary" element={<DiaryPage />} />
           <Route path="/settings" element={<SettingsPage />} />

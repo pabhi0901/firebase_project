@@ -158,6 +158,7 @@ export function DragLift({ isDragging, children, reducedMotion = false }) {
  */
 export function AvatarFanOut({ user, actions = [], reducedMotion = false }) {
   const [open, setOpen] = useState(false);
+  const [imgError, setImgError] = useState(false);
 
   return (
     <div className="relative">
@@ -166,20 +167,22 @@ export function AvatarFanOut({ user, actions = [], reducedMotion = false }) {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-label="Profile menu"
-        className="flex items-center gap-2 rounded-full p-1 pr-2.5 border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent)] transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+        className="flex items-center gap-2 rounded-full p-1 pr-3 border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent)] transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
       >
-        {user?.photoURL ? (
+        {user?.photoURL && !imgError ? (
           <img
             src={user.photoURL}
             alt={user.displayName || 'Profile'}
-            className="w-8 h-8 rounded-full object-cover"
+            referrerPolicy="no-referrer"
+            onError={() => setImgError(true)}
+            className="w-7 h-7 rounded-full object-cover"
           />
         ) : (
-          <div className="w-8 h-8 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center text-sm font-semibold">
+          <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#ea7b58] to-[#b85a4a] text-white flex items-center justify-center text-xs font-semibold">
             {(user?.displayName || 'B')[0].toUpperCase()}
           </div>
         )}
-        <span className="hidden sm:inline text-xs font-medium text-[var(--text-secondary)]">
+        <span className="hidden sm:inline text-xs font-medium text-[var(--text-primary)]">
           {user?.displayName?.split(' ')[0] || 'Menu'}
         </span>
       </button>
@@ -374,5 +377,39 @@ export function DeleteCollapse({ children, reducedMotion = false }) {
         {children}
       </motion.div>
     </AnimatePresence>
+  );
+}
+
+/**
+ * 10. Confetti Burst: celebratory particles when all daily habits are completed.
+ */
+const CONFETTI_COLORS = ['#d97757', '#e5a34d', '#8a5a8c', '#3f9468', '#3b7dd8'];
+export function ConfettiBurst({ trigger, reducedMotion = false }) {
+  if (!trigger || reducedMotion) return null;
+  const pieces = Array.from({ length: 18 }, (_, i) => {
+    const angle = (i / 18) * Math.PI * 2;
+    const dist = 55 + (i % 3) * 24;
+    return {
+      id: i,
+      x: Math.cos(angle) * dist,
+      y: Math.sin(angle) * dist - 18,
+      color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+      rotate: (i % 2 === 0 ? 1 : -1) * (90 + i * 15),
+    };
+  });
+
+  return (
+    <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center overflow-hidden">
+      {pieces.map((p) => (
+        <motion.span
+          key={p.id}
+          initial={{ x: 0, y: 0, scale: 0.4, opacity: 1, rotate: 0 }}
+          animate={{ x: p.x, y: p.y, scale: 1, opacity: 0, rotate: p.rotate }}
+          transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
+          className="absolute w-2.5 h-2.5 rounded-xs"
+          style={{ backgroundColor: p.color }}
+        />
+      ))}
+    </div>
   );
 }

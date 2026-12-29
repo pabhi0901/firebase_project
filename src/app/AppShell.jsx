@@ -1,5 +1,6 @@
 import React from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { motion } from 'motion/react';
 import {
   Sun,
   Moon,
@@ -13,6 +14,7 @@ import {
   Timer,
   LogOut,
   Sparkles,
+  Calendar,
 } from 'lucide-react';
 import { useApp } from './AppContext';
 import { AvatarFanOut, TextDecode } from '../components/effects/Effects';
@@ -29,6 +31,8 @@ export default function AppShell() {
     setFocusHabit,
     reducedMotion,
     todayKey,
+    selectedDate,
+    setSelectedDate,
   } = useApp();
   const location = useLocation();
   const features = profile?.preferences?.features || {};
@@ -69,40 +73,64 @@ export default function AppShell() {
   ];
 
   return (
-    <div className="min-h-screen flex bg-[var(--bg-base)] text-[var(--text-primary)]">
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:w-60 md:flex-col md:fixed md:inset-y-0 border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-6 justify-between z-30">
+    <div className="min-h-screen flex bg-[var(--bg-base)] text-[var(--text-primary)] relative overflow-x-hidden">
+      {/* Subtle warm coral ambient glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed -top-32 left-20 w-[480px] h-[340px] rounded-full opacity-20 dark:opacity-15 blur-3xl"
+        style={{ background: 'radial-gradient(circle, #ea7b58 0%, transparent 70%)' }}
+      />
+
+      {/* Desktop Floating Sidebar */}
+      <aside className="hidden md:flex md:w-56 md:flex-col md:fixed md:inset-y-3 md:left-3 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md px-3.5 py-5 justify-between z-30 shadow-[var(--card-shadow)]">
         <div className="space-y-6">
-          <div className="flex items-center gap-2.5 px-2">
-            <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center">
-              <Sparkles className="w-5 h-5" />
+          <div className="flex items-center gap-3 px-2">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#ea7b58]/25 to-[#8a5a8c]/20 flex items-center justify-center shadow-sm">
+              <svg viewBox="0 0 32 32" className="w-6 h-6" aria-hidden="true">
+                <path
+                  d="M16 5c2.2 4 6 6.5 6 11a6 6 0 1 1-12 0c0-4.5 3.8-7 6-11z"
+                  fill="#ea7b58"
+                  opacity="0.9"
+                />
+                <path
+                  d="M16 12c-3.5-1.5-7 0-8.5 3.5 3.5 1.5 6.5.5 8.5-3.5zM16 12c3.5-1.5 7 0 8.5 3.5-3.5 1.5-6.5.5-8.5-3.5z"
+                  fill="#f3a678"
+                  opacity="0.8"
+                />
+              </svg>
             </div>
-            <div>
-              <span className="font-serif-display text-lg font-semibold block leading-none">
-                Bloom
-              </span>
-              <span className="text-[11px] text-[var(--text-secondary)]">{todayKey}</span>
-            </div>
+            <span className="font-serif-display text-xl font-semibold leading-none">
+              Bloom
+            </span>
           </div>
 
-          <nav className="space-y-1" aria-label="Primary navigation">
+          <nav className="space-y-1.5" aria-label="Primary navigation">
             {navItems.map((item) => {
               const Icon = item.icon;
+              const isActive =
+                item.to === '/'
+                  ? location.pathname === '/'
+                  : location.pathname.startsWith(item.to);
               return (
                 <NavLink
                   key={item.to}
                   to={item.to}
                   end={item.to === '/'}
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                      isActive
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]'
-                    }`
-                  }
+                  className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                    isActive
+                      ? 'text-[var(--accent)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
                 >
-                  <Icon className="w-4 h-4" />
-                  <span>{item.label}</span>
+                  {isActive && (
+                    <motion.span
+                      layoutId={reducedMotion ? undefined : 'sidebar-active-pill'}
+                      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                      className="absolute inset-0 rounded-xl bg-[var(--accent-soft)] shadow-xs"
+                    />
+                  )}
+                  <Icon className="w-4 h-4 relative z-10" />
+                  <span className="relative z-10">{item.label}</span>
                 </NavLink>
               );
             })}
@@ -124,7 +152,7 @@ export default function AppShell() {
           <button
             type="button"
             onClick={() => setQuickAddOpen(true)}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-sm font-medium hover:opacity-95 transition-opacity"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-2xl bg-gradient-to-r from-[#ea7b58] to-[#d96745] text-white text-sm font-semibold shadow-md shadow-[#ea7b58]/25 hover:opacity-95 transition-opacity"
           >
             <Plus className="w-4 h-4" />
             Quick Add
@@ -133,17 +161,10 @@ export default function AppShell() {
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 md:pl-60 flex flex-col min-h-screen pb-20 md:pb-8">
-        <header className="sticky top-0 z-20 backdrop-blur-md bg-[var(--bg-base)]/85 border-b border-[var(--border-subtle)] px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+      <div className="flex-1 md:pl-62 flex flex-col min-h-screen pb-20 md:pb-6">
+        <header className="sticky top-0 z-20 bg-transparent px-4 sm:px-6 pt-3 pb-1 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            {location.pathname === '/' ? (
-              <h1 className="text-lg sm:text-xl font-serif-display font-semibold truncate">
-                <TextDecode
-                  text={`${greeting}, ${firstName}`}
-                  reducedMotion={reducedMotion}
-                />
-              </h1>
-            ) : (
+            {location.pathname !== '/' && (
               <h1 className="text-lg sm:text-xl font-serif-display font-semibold capitalize">
                 {location.pathname.replace('/', '') || 'Today'}
               </h1>
@@ -151,6 +172,38 @@ export default function AppShell() {
           </div>
 
           <div className="flex items-center gap-2">
+            {location.pathname === '/' && (
+              <label
+                title="View date"
+                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-secondary)] cursor-pointer hover:border-[var(--accent)]"
+              >
+                <Calendar className="w-3.5 h-3.5" />
+                <input
+                  type="date"
+                  value={selectedDate}
+                  min={profile?.startDate || undefined}
+                  max={todayKey}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (!val) return;
+                    if (profile?.startDate && val < profile.startDate) setSelectedDate(profile.startDate);
+                    else if (val > todayKey) setSelectedDate(todayKey);
+                    else setSelectedDate(val);
+                  }}
+                  aria-label="Select date"
+                  className="bg-transparent focus:outline-none text-xs font-medium w-[104px]"
+                />
+                {selectedDate < todayKey && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate(todayKey)}
+                    className="text-[#ea7b58] font-semibold hover:underline"
+                  >
+                    Today
+                  </button>
+                )}
+              </label>
+            )}
             <button
               type="button"
               onClick={() => setCommandOpen(true)}
@@ -175,7 +228,7 @@ export default function AppShell() {
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-6">
+        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-3">
           <Outlet />
         </main>
       </div>

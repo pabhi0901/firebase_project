@@ -356,3 +356,145 @@ export function getRecentDateKeys(todayKey, count, startDateKey) {
 export function getAdjacentDateKey(dateKey, offsetDays) {
   return getLocalDateKey(addDays(parseDateKey(dateKey), offsetDays));
 }
+
+/**
+ * Returns true if a weekly, monthly, or yearly goal is applicable on dateKey.
+ * Completed goals remain visible on their completion day and in the active list
+ * unless explicitly archived.
+ */
+export function isGoalApplicableOnDate(goal, dateKey) {
+  if (!goal || goal.status === 'archived') return false;
+  if (goal.createdAt && goal.createdAt > dateKey) return false;
+  if (goal.status === 'completed') {
+    return !goal.completedAt || goal.completedAt >= dateKey;
+  }
+  if (goal.deadline && dateKey > goal.deadline) return false;
+  return true;
+}
+
+/**
+ * Calculates an individual consistency streak (current & best) for a single
+ * weekly, monthly, or yearly goal based on daily goal check-ins/updates.
+ */
+export function calculateGoalStreak({
+  goal,
+  daysMap,
+  todayKey,
+  startDateKey,
+  vacationMode = null,
+}) {
+  const effectiveStart =
+    goal.createdAt && (!startDateKey || goal.createdAt > startDateKey)
+      ? goal.createdAt
+      : startDateKey || goal.createdAt || todayKey;
+
+  if (effectiveStart > todayKey) return { current: 0, best: 0 };
+
+  const allDays = eachDayOfInterval({
+    start: parseDateKey(effectiveStart),
+    end: parseDateKey(todayKey),
+  }).map((d) => getLocalDateKey(d));
+
+  let running = 0;
+  let best = 0;
+
+  for (const dateKey of allDays) {
+    const dayDoc = daysMap?.[dateKey];
+    const logged = Boolean(dayDoc?.goalLogs?.[goal.id]?.done);
+    const isRest =
+      Boolean(dayDoc?.isRestDay) ||
+      Boolean(dayDoc?.isVacation) ||
+      Boolean(
+        vacationMode?.active &&
+          (!vacationMode.startDate || dateKey >= vacationMode.startDate) &&
+          (!vacationMode.endDate || dateKey <= vacationMode.endDate)
+      );
+
+    if (logged) {
+      running += 1;
+      if (running > best) best = running;
+    } else if (!isRest && dateKey < todayKey) {
+      running = 0;
+    }
+  }
+
+  return { current: running, best };
+}
+
+/**
+ * Calculates the overall daily consistency streak across all tasks
+ * (habits + daily targets + applicable goals).
+ */
+export function calculateOverallStreak({
+  habits = [],
+  goals = [],
+  daysMap = {},
+  todayKey,
+  startDateKey,
+  vacationMode = null,
+}) {
+  if (!startDateKey || startDateKey > todayKey) return 0;
+
+  const allDays = eachDayOfInterval({
+    start: parseDateKey(startDateKey),
+    end: parseDateKey(todayKey),
+  }).map((d) => getLocalDateKey(d));
+
+  let running = 0;
+  for (const dateKey of allDays) {
+    const dayDoc = daysMap?.[dateKey];
+    const isRest =
+      Boolean(dayDoc?.isRestDay) ||
+      Boolean(dayDoc?.isVacation) ||
+      Boolean(
+        vacationMode?.active &&
+          (!vacationMode.startDate || dateKey >= vacationMode.startDate) &&
+          (!vacationMode.endDate || dateKey <= vacationMode.endDate)
+      );
+
+    if (isRest) continue;
+
+    let total = 0;
+    let done = 0;
+
+    for (const h of habits) {
+      const res = resolveHabitDayStatus({
+        habit: h,
+        dateKey,
+        todayKey,
+        startDateKey,
+        dayDoc,
+        daysMap,
+        vacationMode,
+      });
+      if (res.state === 'done' || res.state === 'done_late') {
+        done += 1;
+        total += 1;
+      } else if (res.state === 'missed' || res.state === 'pending' || res.state === 'in_progress') {
+        total += 1;
+      }
+    }
+
+    for (const t of dayDoc?.targets || []) {
+      total += 1;
+      if (t.completed) done += 1;
+    }
+
+    for (const g of goals) {
+      if (isGoalApplicableOnDate(g, dateKey)) {
+        total += 1;
+        if (dayDoc?.goalLogs?.[g.id]?.done || g.status === 'completed') {
+          done += 1;
+        }
+      }
+    }
+
+    if (total > 0 && done === total) {
+      running += 1;
+    } else if (dateKey < todayKey && total > 0) {
+      running = 0;
+    }
+  }
+
+  return running;
+}

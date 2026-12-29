@@ -17,6 +17,7 @@ import {
   saveVisionItem,
   deleteVisionDoc,
   saveDiaryEntryDoc,
+  saveDiaryItemDoc,
   deleteDiaryEntryDoc,
   deleteAllUserData,
 } from '../lib/db';
@@ -50,6 +51,7 @@ export function AppProvider({ children }) {
   const [wipeState, setWipeState] = useState({ active: false, targetTheme: 'light' });
 
   // Focus timer & modal states
+  const [selectedDate, setSelectedDate] = useState(todayKey);
   const [focusHabit, setFocusHabit] = useState(null);
   const [commandOpen, setCommandOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
@@ -206,6 +208,21 @@ export function AppProvider({ children }) {
     }, 560);
   };
 
+  const ensureDayLoaded = useCallback(
+    async (dateKey) => {
+      if (!user || !dateKey || daysMap[dateKey]) return;
+      try {
+        const fetched = await fetchDaysInRange(user.uid, dateKey, dateKey);
+        if (fetched[dateKey]) {
+          setDaysMap((prev) => ({ ...prev, [dateKey]: fetched[dateKey] }));
+        }
+      } catch (err) {
+        console.error('ensureDayLoaded error:', err);
+      }
+    },
+    [user, daysMap]
+  );
+
   // Habit mutations
   const upsertHabit = async (habit) => {
     if (!user) return;
@@ -299,6 +316,12 @@ export function AppProvider({ children }) {
         };
         setGoals((prev) => prev.map((g) => (g.id === linked.id ? updatedGoal : g)));
         await saveGoal(user.uid, updatedGoal);
+        await saveDayDoc(user.uid, dateKey, {
+          goalLogs: {
+            ...(daysMap[dateKey]?.goalLogs || {}),
+            [linked.id]: { done: true, value: nextVal, updatedAt: new Date().toISOString() },
+          },
+        });
       }
     }
 
@@ -367,6 +390,41 @@ export function AppProvider({ children }) {
     toast.success(isNew ? 'Goal added' : 'Goal updated');
   };
 
+  /**
+   * Updates a goal's progress from Today or Goals and records a daily check-in
+   * in days/{dateKey}.goalLogs so each goal maintains its own consistency streak.
+   * Completed goals are kept in DB as-is (never deleted).
+   */
+  const logGoalProgress = async (goal, updatedFields, dateKey = todayKey, logDone = true) => {
+    if (!user) return;
+    const updatedGoal = { ...goal, ...updatedFields };
+    setGoals((prev) => prev.map((g) => (g.id === goal.id ? updatedGoal : g)));
+
+    const prevGoalLogs = daysMap[dateKey]?.goalLogs || {};
+    const nextGoalLogs = {
+      ...prevGoalLogs,
+      [goal.id]: {
+        done: logDone,
+        value: updatedGoal.currentValue ?? null,
+        updatedAt: new Date().toISOString(),
+      },
+    };
+
+    setDaysMap((prev) => ({
+      ...prev,
+      [dateKey]: {
+        date: dateKey,
+        ...(prev[dateKey] || {}),
+        goalLogs: nextGoalLogs,
+      },
+    }));
+
+    await Promise.all([
+      saveGoal(user.uid, updatedGoal),
+      saveDayDoc(user.uid, dateKey, { goalLogs: nextGoalLogs }),
+    ]);
+  };
+
   const removeGoal = async (goalId) => {
     if (!user) return;
     const existing = goals.find((g) => g.id === goalId);
@@ -423,9 +481,66 @@ export function AppProvider({ children }) {
 
   const removeDiaryEntry = async (dateKey) => {
     if (!user) return;
-    setDiaryDocs((prev) => prev.filter((d) => d.date !== dateKey));
+    setDiaryDocs((prev) => prev.filter((d) => d.date !== dateKey && d.id !== dateKey));
     await deleteDiaryEntryDoc(user.uid, dateKey);
     toast('Diary entry deleted');
+  };
+
+  const saveDiaryLetter = async ({ id, unlockDate, createdDate }, payload, passphrase) => {
+    if (!user) return;
+    const encrypted = await encryptDiaryPayload(payload, passphrase);
+    const docRecord = {
+      id,
+      kind: 'letter',
+      unlockDate,
+      createdDate,
+      ...encrypted,
+      updatedAt: new Date().toISOString(),
+    };
+    setDiaryDocs((prev) => {
+      const exists = prev.some((d) => d.id === id);
+      return exists ? prev.map((d) => (d.id === id ? docRecord : d)) : [...prev, docRecord];
+    });
+    await saveDiaryItemDoc(user.uid, id, docRecord);
+    toast.success(`Letter sealed until ${unlockDate}`);
+  };
+
+  const saveDiaryOneLine = async (dateKey, payload, passphrase) => {
+    if (!user) return;
+    const id = `oneline_${dateKey}`;
+    const encrypted = await encryptDiaryPayload(payload, passphrase);
+    const docRecord = {
+      id,
+      kind: 'one_line',
+      date: dateKey,
+      monthDay: dateKey.slice(5),
+      ...encrypted,
+      updatedAt: new Date().toISOString(),
+    };
+    setDiaryDocs((prev) => {
+      const exists = prev.some((d) => d.id === id);
+      return exists ? prev.map((d) => (d.id === id ? docRecord : d)) : [...prev, docRecord];
+    });
+    await saveDiaryItemDoc(user.uid, id, docRecord);
+    toast.success('One-line memory saved');
+  };
+
+  const saveDiaryGratitude = async ({ id, createdDate }, payload, passphrase) => {
+    if (!user) return;
+    const encrypted = await encryptDiaryPayload(payload, passphrase);
+    const docRecord = {
+      id,
+      kind: 'gratitude',
+      createdDate,
+      ...encrypted,
+      updatedAt: new Date().toISOString(),
+    };
+    setDiaryDocs((prev) => {
+      const exists = prev.some((d) => d.id === id);
+      return exists ? prev.map((d) => (d.id === id ? docRecord : d)) : [...prev, docRecord];
+    });
+    await saveDiaryItemDoc(user.uid, id, docRecord);
+    toast.success('Added to Gratitude Jar');
   };
 
   const wipeAllData = async () => {
@@ -457,6 +572,8 @@ export function AppProvider({ children }) {
     diaryDocs,
     todayKey,
     yesterdayKey,
+    selectedDate,
+    setSelectedDate,
     timezone,
     theme,
     accent,
@@ -472,6 +589,7 @@ export function AppProvider({ children }) {
     updatePreferences,
     toggleTheme,
     loadUserData,
+    ensureDayLoaded,
     upsertHabit,
     removeHabit,
     reorderHabits,
@@ -481,11 +599,15 @@ export function AppProvider({ children }) {
     setDayMood,
     toggleVacationMode,
     upsertGoal,
+    logGoalProgress,
     removeGoal,
     upsertVision,
     removeVision,
     loadDiaryEntries,
     saveDiaryEntry,
+    saveDiaryLetter,
+    saveDiaryOneLine,
+    saveDiaryGratitude,
     removeDiaryEntry,
     wipeAllData,
   };
