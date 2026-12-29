@@ -5,7 +5,7 @@
       "destination": "https://everystep-203a8.firebaseapp.com/__/auth/:path*"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!api/|__/).*)",
       "destination": "/index.html"
     }
   ]

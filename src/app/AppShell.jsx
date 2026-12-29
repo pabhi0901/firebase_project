@@ -19,6 +19,7 @@ import {
   Download,
   Wallet,
   GraduationCap,
+  Code2,
 } from 'lucide-react';
 import { useApp } from './AppContext';
 import { AvatarFanOut, TextDecode } from '../components/effects/Effects';
@@ -88,6 +89,7 @@ export default function AppShell() {
     { to: '/diary', label: 'Diary', icon: BookOpen, show: features.diary !== false },
     { to: '/money', label: 'Money', icon: Wallet, show: features.money !== false },
     { to: '/knowledge', label: 'Knowledge', icon: GraduationCap, show: features.knowledge !== false },
+    { to: '/coding', label: 'Coding', icon: Code2, show: features.coding !== false },
     { to: '/settings', label: 'Settings', icon: Settings, show: true },
   ].filter((item) => item.show);
 

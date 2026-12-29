@@ -3,8 +3,40 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+function devApiPlugin() {
+  return {
+    name: 'dev-api-leetcode',
+    configureServer(server) {
+      server.middlewares.use('/api/leetcode', async (req, res) => {
+        try {
+          const url = new URL(req.url, 'http://localhost');
+          const username = url.searchParams.get('username') || '';
+          const { default: handler } = await import('./api/leetcode.js');
+          const mockReq = { method: req.method, query: { username } };
+          const mockRes = {
+            status(code) {
+              res.statusCode = code;
+              return this;
+            },
+            json(data) {
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify(data));
+            },
+          };
+          await handler(mockReq, mockRes);
+        } catch (err) {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ error: err?.message || 'Local API error' }));
+        }
+      });
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
+    devApiPlugin(),
     react(),
     tailwindcss(),
     VitePWA({

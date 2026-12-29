@@ -13,6 +13,7 @@ export default function CommandPalette() {
     habits,
     goals,
     knowledgeNotes,
+    codingQuestions,
     theme,
     toggleTheme,
   } = useApp();
@@ -37,6 +38,9 @@ export default function CommandPalette() {
         : []),
       ...(features.knowledge !== false
         ? [{ id: 'nav-knowledge', label: 'Go to Knowledge', group: 'Navigation', action: () => navigate('/knowledge') }]
+        : []),
+      ...(features.coding !== false
+        ? [{ id: 'nav-coding', label: 'Go to Coding', group: 'Navigation', action: () => navigate('/coding') }]
         : []),
       { id: 'nav-settings', label: 'Go to Settings', group: 'Navigation', action: () => navigate('/settings') },
       {
@@ -88,7 +92,19 @@ export default function CommandPalette() {
             }))
         : [];
 
-    const all = [...base, ...habitItems, ...goalItems, ...noteItems];
+    const codingItems =
+      features.coding !== false
+        ? codingQuestions
+            .filter((q) => !q.deleted)
+            .map((q) => ({
+              id: `cq-${q.id}`,
+              label: q.name,
+              group: `Coding • ${q.difficulty}`,
+              action: () => navigate('/coding'),
+            }))
+        : [];
+
+    const all = [...base, ...habitItems, ...goalItems, ...noteItems, ...codingItems];
     if (!query.trim()) return all.slice(0, 10);
     const q = query.toLowerCase();
     return all.filter(

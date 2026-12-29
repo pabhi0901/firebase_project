@@ -33,6 +33,7 @@ import {
   saveKnowledgeDoc,
   deleteKnowledgeDoc,
   fetchKnowledgeNotesPage,
+  deleteAllCodingQuestions,
   deleteAllUserData,
 } from '../lib/db';
 import { encryptDiaryPayload } from '../lib/crypto';
@@ -89,6 +90,10 @@ export function AppProvider({ children }) {
   const [knowledgeNotes, setKnowledgeNotes] = useState([]);
   const [knowledgeMedia, setKnowledgeMedia] = useState([]);
   const [knowledgeLoaded, setKnowledgeLoaded] = useState(false);
+
+  // Coding state
+  const [codingQuestions, setCodingQuestions] = useState([]);
+  const [codingLoaded, setCodingLoaded] = useState(false);
 
   // Theme wipe state
   const [wipeState, setWipeState] = useState({ active: false, targetTheme: 'light' });
@@ -161,6 +166,11 @@ export function AppProvider({ children }) {
           const recentNotes = await fetchKnowledgeNotesPage(firebaseUser.uid, null, 30);
           setKnowledgeNotes(recentNotes);
         }
+        if (prof.preferences?.features?.coding !== false) {
+          const cList = await fetchCollection(firebaseUser.uid, 'codingQuestions');
+          setCodingQuestions(cList);
+          setCodingLoaded(true);
+        }
       } catch (err) {
         console.error('Firestore loadUserData error:', err);
         toast.error(
@@ -195,6 +205,8 @@ export function AppProvider({ children }) {
       setKnowledgeNotes([]);
       setKnowledgeMedia([]);
       setKnowledgeLoaded(false);
+      setCodingQuestions([]);
+      setCodingLoaded(false);
     }
   }, [user, loadUserData]);
 
@@ -748,6 +760,45 @@ export function AppProvider({ children }) {
     });
   };
 
+  // --- CODING ACTIONS ---
+  const loadCodingQuestions = useCallback(async () => {
+    if (!user || codingLoaded) return;
+    const list = await fetchCollection(user.uid, 'codingQuestions');
+    setCodingQuestions(list);
+    setCodingLoaded(true);
+  }, [user, codingLoaded]);
+
+  const upsertCodingQuestion = async (q) => {
+    if (!user) return;
+    const full = {
+      ...q,
+      updatedAt: new Date().toISOString(),
+      createdAt: q.createdAt || todayKey,
+    };
+    setCodingQuestions((prev) => {
+      const exists = prev.some((x) => x.id === full.id);
+      return exists ? prev.map((x) => (x.id === full.id ? full : x)) : [full, ...prev];
+    });
+    await saveKnowledgeDoc(user.uid, 'codingQuestions', full);
+  };
+
+  const removeCodingQuestion = async (q) => {
+    if (!user) return;
+    setCodingQuestions((prev) => prev.filter((x) => x.id !== q.id));
+    await deleteKnowledgeDoc(user.uid, 'codingQuestions', q.id);
+    runWithUndo(`Deleted "${q.name}"`, async () => {
+      setCodingQuestions((prev) => [q, ...prev]);
+      await saveKnowledgeDoc(user.uid, 'codingQuestions', q);
+    });
+  };
+
+  const clearAllCodingQuestions = async () => {
+    if (!user) return;
+    await deleteAllCodingQuestions(user.uid);
+    setCodingQuestions([]);
+    toast.success('All coding problems deleted from database');
+  };
+
   const wipeAllData = async () => {
     if (!user) return;
     await deleteAllUserData(user.uid);
@@ -763,6 +814,8 @@ export function AppProvider({ children }) {
     setKnowledgeNotes([]);
     setKnowledgeMedia([]);
     setKnowledgeLoaded(false);
+    setCodingQuestions([]);
+    setCodingLoaded(false);
     setProfile((p) => ({
       ...p,
       startDate: todayKey,
@@ -835,6 +888,11 @@ export function AppProvider({ children }) {
     loadKnowledgeNotesForSubject,
     upsertKnowledgeItem,
     removeKnowledgeItem,
+    codingQuestions,
+    loadCodingQuestions,
+    upsertCodingQuestion,
+    removeCodingQuestion,
+    clearAllCodingQuestions,
     wipeAllData,
   };
 

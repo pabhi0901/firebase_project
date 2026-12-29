@@ -158,6 +158,7 @@ export default function SettingsPage() {
           { key: 'diary', label: 'Encrypted Diary' },
           { key: 'money', label: 'Money Tracker' },
           { key: 'knowledge', label: 'Knowledge Base' },
+          { key: 'coding', label: 'Coding Practice' },
           { key: 'focusTimer', label: 'Focus (Pomodoro) Timer' },
         ].map((f) => (
           <label key={f.key} className="flex items-center justify-between text-sm cursor-pointer py-1">
@@ -170,6 +171,21 @@ export default function SettingsPage() {
             />
           </label>
         ))}
+
+        {features.coding !== false && (
+          <div className="pt-3 border-t border-[var(--border-subtle)] space-y-1.5">
+            <label className="block text-xs font-medium text-[var(--text-secondary)]">
+              LeetCode Username (optional, for manual sync — no password needed)
+            </label>
+            <input
+              type="text"
+              value={prefs.leetcodeUsername || ''}
+              onChange={(e) => updatePreferences({ leetcodeUsername: e.target.value.trim() })}
+              placeholder="e.g. tourist"
+              className="w-full sm:w-64 px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-base)] text-sm"
+            />
+          </div>
+        )}
       </section>
 
       {/* Reminders */}

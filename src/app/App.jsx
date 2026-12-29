@@ -11,6 +11,7 @@ import InsightsPage from '../features/insights/InsightsPage';
 import DiaryPage from '../features/diary/DiaryPage';
 import MoneyPage from '../features/money/MoneyPage';
 import KnowledgePage from '../features/knowledge/KnowledgePage';
+import CodingPage from '../features/coding/CodingPage';
 import SettingsPage from '../features/settings/SettingsPage';
 import FocusTimer from '../components/FocusTimer';
 import CommandPalette from '../components/CommandPalette';
@@ -43,6 +44,7 @@ function ProtectedRoutes() {
           <Route path="/diary" element={<DiaryPage />} />
           <Route path="/money" element={<MoneyPage />} />
           <Route path="/knowledge" element={<KnowledgePage />} />
+          <Route path="/coding" element={<CodingPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

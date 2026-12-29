@@ -43,6 +43,7 @@ export function buildInitialProfile(user, todayKey) {
         visionBoard: true,
         money: true,
         knowledge: true,
+        coding: true,
       },
     },
     stats: {
@@ -239,6 +240,16 @@ export async function fetchKnowledgeNotesPage(uid, subjectId = null, maxCount = 
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
+export async function deleteAllCodingQuestions(uid) {
+  const snap = await getDocs(collection(db, 'users', uid, 'codingQuestions'));
+  const docs = snap.docs;
+  for (let i = 0; i < docs.length; i += 400) {
+    const batch = writeBatch(db);
+    docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
+}
+
 /**
  * Deletes all user subcollections and resets the user profile.
  */
@@ -255,6 +266,7 @@ export async function deleteAllUserData(uid) {
     'knowledgeTopics',
     'knowledgeNotes',
     'knowledgeMedia',
+    'codingQuestions',
   ];
   for (const sub of subcollections) {
     const snap = await getDocs(collection(db, 'users', uid, sub));

@@ -18,6 +18,7 @@ export async function exportAllDataAsJSON(uid, profile) {
     'knowledgeTopics',
     'knowledgeNotes',
     'knowledgeMedia',
+    'codingQuestions',
   ];
   const payload = {
     exportedAt: new Date().toISOString(),
@@ -97,6 +98,7 @@ export async function importDataFromJSON(uid, data) {
     'knowledgeTopics',
     'knowledgeNotes',
     'knowledgeMedia',
+    'codingQuestions',
   ];
   for (const sub of subcollections) {
     const items = Array.isArray(data[sub]) ? data[sub] : [];

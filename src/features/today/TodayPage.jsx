@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import {
   DndContext,
   closestCenter,
@@ -39,6 +40,8 @@ import {
   Moon,
   Wallet,
   GraduationCap,
+  Code2,
+  ExternalLink,
 } from 'lucide-react';
 import { format, eachDayOfInterval } from 'date-fns';
 import {
@@ -62,7 +65,9 @@ import {
   getPeriodBounds,
   getLocalDateKey,
   getRecentDateKeys,
+  getAdjacentDateKey,
 } from '../../lib/dates';
+import { isCodingRevisionDue } from '../coding/codingUtils';
 import { HABIT_TEMPLATES } from './habitTemplates';
 import HabitModal from './HabitModal';
 import {
@@ -368,6 +373,8 @@ export default function TodayPage() {
     moneyConfig,
     knowledgeNotes,
     upsertKnowledgeItem,
+    codingQuestions,
+    upsertCodingQuestion,
   } = useApp();
 
   const [editingHabit, setEditingHabit] = useState(null);
@@ -419,6 +426,18 @@ export default function TodayPage() {
   }, [features.knowledge, knowledgeNotes, selectedDate]);
 
   const [flippedFcId, setFlippedFcId] = useState(null);
+
+  // Due Coding Revisions (only when Coding module is enabled)
+  const dueCodingRevisions = useMemo(() => {
+    if (features.coding === false) return [];
+    return codingQuestions
+      .filter((q) => !q.deleted && isCodingRevisionDue(q, selectedDate))
+      .sort((a, b) => (a.revisionDate || '').localeCompare(b.revisionDate || ''));
+  }, [features.coding, codingQuestions, selectedDate]);
+
+  const [revisingCodingQ, setRevisingCodingQ] = useState(null);
+  const [revNextDate, setRevNextDate] = useState('');
+  const [revDifficultyRating, setRevDifficultyRating] = useState('Okay');
 
   useEffect(() => {
     setSelectedDate((prev) => (prev > todayKey ? todayKey : prev));
@@ -1645,6 +1664,158 @@ export default function TodayPage() {
                     </div>
                   );
                 })}
+              </div>
+            </section>
+          )}
+
+          {/* REVISION QUESTIONS (Coding module — max 3 + View all) */}
+          {features.coding !== false && dueCodingRevisions.length > 0 && (
+            <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--card-shadow)] p-4 sm:p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-serif-display font-medium flex items-center gap-2">
+                  <Code2 className="w-4 h-4 text-[#ea7b58]" />
+                  Revision Questions ({dueCodingRevisions.length})
+                </h2>
+                {dueCodingRevisions.length > 3 && (
+                  <Link
+                    to="/coding"
+                    className="text-xs font-semibold text-[var(--accent)] hover:underline"
+                  >
+                    View all
+                  </Link>
+                )}
+              </div>
+
+              {revisingCodingQ && (
+                <div className="p-3 rounded-2xl border border-[var(--accent)] bg-[var(--bg-base)]/80 space-y-2 text-xs">
+                  <p className="font-semibold">Rate {revisingCodingQ.name}:</p>
+                  <div className="flex gap-1.5">
+                    {[
+                      { l: 'Easy', d: 7 },
+                      { l: 'Okay', d: 3 },
+                      { l: 'Hard', d: 1 },
+                    ].map((opt) => (
+                      <button
+                        key={opt.l}
+                        type="button"
+                        onClick={() => {
+                          setRevDifficultyRating(opt.l);
+                          setRevNextDate(getAdjacentDateKey(todayKey, opt.d));
+                        }}
+                        className={`px-2.5 py-1 rounded-full border ${
+                          revDifficultyRating === opt.l
+                            ? 'bg-[var(--accent)] text-white border-transparent'
+                            : 'border-[var(--border-subtle)]'
+                        }`}
+                      >
+                        {opt.l}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="date"
+                      value={revNextDate}
+                      onChange={(e) => setRevNextDate(e.target.value)}
+                      className="px-2 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await upsertCodingQuestion({
+                          ...revisingCodingQ,
+                          lastSolvedDate: todayKey,
+                          revisionDate: revNextDate,
+                          revisionHistory: [
+                            ...(revisingCodingQ.revisionHistory || []),
+                            { date: todayKey, rating: revDifficultyRating, nextDate: revNextDate },
+                          ],
+                        });
+                        setRevisingCodingQ(null);
+                        toast.success(`Revised! Next: ${revNextDate}`);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-[#3f9468] text-white font-semibold"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRevisingCodingQ(null)}
+                      className="px-2 py-1 rounded-lg border border-[var(--border-subtle)]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                {dueCodingRevisions.slice(0, 3).map((q) => (
+                  <div
+                    key={q.id}
+                    className="p-3 rounded-2xl bg-[var(--bg-base)]/60 border border-[var(--border-subtle)] text-xs space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-semibold truncate">{q.name}</p>
+                        <p className="text-[11px] text-[var(--text-secondary)]">
+                          {q.difficulty}
+                          {q.lastSolvedDate ? ` • Last solved: ${q.lastSolvedDate}` : ''}
+                        </p>
+                      </div>
+                      {q.link && (
+                        <a
+                          href={q.link}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="p-1.5 rounded-lg border border-[var(--border-subtle)] hover:border-[var(--accent)] shrink-0"
+                          title="Open"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      )}
+                    </div>
+                    {!readOnly && (
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRevisingCodingQ(q);
+                            setRevDifficultyRating('Okay');
+                            setRevNextDate(getAdjacentDateKey(todayKey, 3));
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium"
+                        >
+                          Revised
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            upsertCodingQuestion({
+                              ...q,
+                              revisionDate: getAdjacentDateKey(todayKey, 1),
+                            })
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-[var(--bg-muted)]"
+                        >
+                          Snooze
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            upsertCodingQuestion({
+                              ...q,
+                              revisionDate: getAdjacentDateKey(todayKey, 2),
+                            })
+                          }
+                          className="px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] text-[var(--text-secondary)]"
+                        >
+                          Skip
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
               </div>
             </section>
           )}
