@@ -37,6 +37,8 @@ import {
   Dumbbell,
   Calendar,
   Moon,
+  Wallet,
+  GraduationCap,
 } from 'lucide-react';
 import { format, eachDayOfInterval } from 'date-fns';
 import {
@@ -363,6 +365,9 @@ export default function TodayPage() {
     setDayMood,
     toggleVacationMode,
     setFocusHabit,
+    moneyConfig,
+    knowledgeNotes,
+    upsertKnowledgeItem,
   } = useApp();
 
   const [editingHabit, setEditingHabit] = useState(null);
@@ -378,8 +383,42 @@ export default function TodayPage() {
 
   const startDateKey = profile?.startDate;
   const vacationMode = profile?.vacationMode;
+  const features = profile?.preferences?.features || {};
   const isPastDate = selectedDate < todayKey;
   const readOnly = isPastDate;
+
+  // Due bills & due repayments (only when Money module is enabled)
+  const dueBills = useMemo(() => {
+    if (features.money === false) return [];
+    const dayNum = Number(selectedDate.slice(8, 10));
+    return (moneyConfig?.bills || []).filter(
+      (b) => b.active !== false && Math.abs((b.dayOfMonth || 1) - dayNum) <= 2
+    );
+  }, [features.money, moneyConfig?.bills, selectedDate]);
+
+  const dueRepayments = useMemo(() => {
+    if (features.money === false) return [];
+    return (moneyConfig?.debts || []).filter(
+      (d) => !d.settled && d.dueDate && d.dueDate <= selectedDate
+    );
+  }, [features.money, moneyConfig?.debts, selectedDate]);
+
+  // Due flashcards (only when Knowledge module is enabled)
+  const dueFlashcards = useMemo(() => {
+    if (features.knowledge === false) return [];
+    const list = [];
+    for (const note of knowledgeNotes) {
+      if (note.archived) continue;
+      for (const fc of note.flashcards || []) {
+        if (!fc.nextReviewDate || fc.nextReviewDate <= selectedDate) {
+          list.push({ note, fc });
+        }
+      }
+    }
+    return list;
+  }, [features.knowledge, knowledgeNotes, selectedDate]);
+
+  const [flippedFcId, setFlippedFcId] = useState(null);
 
   useEffect(() => {
     setSelectedDate((prev) => (prev > todayKey ? todayKey : prev));
@@ -1513,6 +1552,102 @@ export default function TodayPage() {
               </div>
             )}
           </section>
+
+          {/* DUE BILLS & REPAYMENTS (Money module) */}
+          {features.money !== false && (dueBills.length > 0 || dueRepayments.length > 0) && (
+            <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--card-shadow)] p-4 sm:p-5 space-y-3">
+              <h2 className="text-base font-serif-display font-medium flex items-center gap-2">
+                <Wallet className="w-4 h-4 text-[#ea7b58]" />
+                Due Bills & Repayments
+              </h2>
+              <div className="space-y-2 text-xs">
+                {dueBills.map((b) => (
+                  <div
+                    key={b.id}
+                    className="p-2.5 rounded-xl bg-[var(--bg-base)]/60 border border-[var(--border-subtle)] flex justify-between"
+                  >
+                    <span className="font-medium">{b.title}</span>
+                    <span className="text-[var(--text-secondary)]">Day {b.dayOfMonth}</span>
+                  </div>
+                ))}
+                {dueRepayments.map((d) => (
+                  <div
+                    key={d.id}
+                    className="p-2.5 rounded-xl bg-[var(--bg-base)]/60 border border-[var(--border-subtle)] flex justify-between"
+                  >
+                    <span className="font-medium">
+                      {d.kind === 'lent' ? 'Receive from' : 'Repay'} {d.person}
+                    </span>
+                    <span className="text-[var(--text-secondary)]">{d.dueDate}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* DUE FLASHCARDS (Knowledge module) */}
+          {features.knowledge !== false && dueFlashcards.length > 0 && (
+            <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--card-shadow)] p-4 sm:p-5 space-y-3">
+              <h2 className="text-base font-serif-display font-medium flex items-center gap-2">
+                <GraduationCap className="w-4 h-4 text-[#4e8be6]" />
+                Due Flashcards ({dueFlashcards.length})
+              </h2>
+              <div className="space-y-2">
+                {dueFlashcards.slice(0, 3).map(({ note, fc }) => {
+                  const flipped = flippedFcId === fc.id;
+                  return (
+                    <div
+                      key={fc.id}
+                      className="p-3 rounded-2xl bg-[var(--bg-base)]/60 border border-[var(--border-subtle)] text-xs space-y-2"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setFlippedFcId(flipped ? null : fc.id)}
+                        className="w-full text-left font-medium"
+                      >
+                        {flipped ? fc.back : fc.front}
+                      </button>
+                      {!readOnly && flipped && (
+                        <div className="flex gap-1.5 pt-1">
+                          {[
+                            { l: '1d', d: 1 },
+                            { l: '3d', d: 3 },
+                            { l: '7d', d: 7 },
+                          ].map((opt) => (
+                            <button
+                              key={opt.d}
+                              type="button"
+                              onClick={() => {
+                                upsertKnowledgeItem('knowledgeNotes', {
+                                  ...note,
+                                  flashcards: (note.flashcards || []).map((x) =>
+                                    x.id === fc.id
+                                      ? {
+                                          ...x,
+                                          intervalDays: opt.d,
+                                          nextReviewDate: format(
+                                            new Date(Date.now() + opt.d * 86400000),
+                                            'yyyy-MM-dd'
+                                          ),
+                                        }
+                                      : x
+                                  ),
+                                });
+                                setFlippedFcId(null);
+                              }}
+                              className="px-2 py-0.5 rounded-md bg-[var(--bg-muted)] hover:text-[var(--accent)]"
+                            >
+                              {opt.l}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </div>
       </div>
 

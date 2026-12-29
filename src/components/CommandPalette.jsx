@@ -5,24 +5,39 @@ import { useApp } from '../app/AppContext';
 
 export default function CommandPalette() {
   const {
+    profile,
     commandOpen,
     setCommandOpen,
     setQuickAddOpen,
     setFocusHabit,
     habits,
     goals,
+    knowledgeNotes,
     theme,
     toggleTheme,
   } = useApp();
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
+  const features = profile?.preferences?.features || {};
 
   const items = useMemo(() => {
     const base = [
       { id: 'nav-today', label: 'Go to Today', group: 'Navigation', action: () => navigate('/') },
-      { id: 'nav-goals', label: 'Go to Goals', group: 'Navigation', action: () => navigate('/goals') },
-      { id: 'nav-insights', label: 'Go to Insights', group: 'Navigation', action: () => navigate('/insights') },
-      { id: 'nav-diary', label: 'Go to Diary', group: 'Navigation', action: () => navigate('/diary') },
+      ...(features.goals !== false
+        ? [{ id: 'nav-goals', label: 'Go to Goals', group: 'Navigation', action: () => navigate('/goals') }]
+        : []),
+      ...(features.insights !== false
+        ? [{ id: 'nav-insights', label: 'Go to Insights', group: 'Navigation', action: () => navigate('/insights') }]
+        : []),
+      ...(features.diary !== false
+        ? [{ id: 'nav-diary', label: 'Go to Diary', group: 'Navigation', action: () => navigate('/diary') }]
+        : []),
+      ...(features.money !== false
+        ? [{ id: 'nav-money', label: 'Go to Money', group: 'Navigation', action: () => navigate('/money') }]
+        : []),
+      ...(features.knowledge !== false
+        ? [{ id: 'nav-knowledge', label: 'Go to Knowledge', group: 'Navigation', action: () => navigate('/knowledge') }]
+        : []),
       { id: 'nav-settings', label: 'Go to Settings', group: 'Navigation', action: () => navigate('/settings') },
       {
         id: 'act-theme',
@@ -61,7 +76,19 @@ export default function CommandPalette() {
       action: () => navigate('/goals'),
     }));
 
-    const all = [...base, ...habitItems, ...goalItems];
+    const noteItems =
+      features.knowledge !== false
+        ? knowledgeNotes
+            .filter((n) => !n.archived)
+            .map((n) => ({
+              id: `note-${n.id}`,
+              label: n.title,
+              group: 'Knowledge Note',
+              action: () => navigate('/knowledge'),
+            }))
+        : [];
+
+    const all = [...base, ...habitItems, ...goalItems, ...noteItems];
     if (!query.trim()) return all.slice(0, 10);
     const q = query.toLowerCase();
     return all.filter(

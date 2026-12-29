@@ -17,6 +17,8 @@ import {
   Sparkles,
   Calendar,
   Download,
+  Wallet,
+  GraduationCap,
 } from 'lucide-react';
 import { useApp } from './AppContext';
 import { AvatarFanOut, TextDecode } from '../components/effects/Effects';
@@ -84,6 +86,8 @@ export default function AppShell() {
     { to: '/goals', label: 'Goals', icon: Target, show: features.goals !== false },
     { to: '/insights', label: 'Insights', icon: BarChart3, show: features.insights !== false },
     { to: '/diary', label: 'Diary', icon: BookOpen, show: features.diary !== false },
+    { to: '/money', label: 'Money', icon: Wallet, show: features.money !== false },
+    { to: '/knowledge', label: 'Knowledge', icon: GraduationCap, show: features.knowledge !== false },
     { to: '/settings', label: 'Settings', icon: Settings, show: true },
   ].filter((item) => item.show);
 

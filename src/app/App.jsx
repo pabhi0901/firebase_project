@@ -9,6 +9,8 @@ import GoalsPage from '../features/goals/GoalsPage';
 import GoalDetailPage from '../features/goals/GoalDetailPage';
 import InsightsPage from '../features/insights/InsightsPage';
 import DiaryPage from '../features/diary/DiaryPage';
+import MoneyPage from '../features/money/MoneyPage';
+import KnowledgePage from '../features/knowledge/KnowledgePage';
 import SettingsPage from '../features/settings/SettingsPage';
 import FocusTimer from '../components/FocusTimer';
 import CommandPalette from '../components/CommandPalette';
@@ -39,6 +41,8 @@ function ProtectedRoutes() {
           <Route path="/goals/:goalId" element={<GoalDetailPage />} />
           <Route path="/insights" element={<InsightsPage />} />
           <Route path="/diary" element={<DiaryPage />} />
+          <Route path="/money" element={<MoneyPage />} />
+          <Route path="/knowledge" element={<KnowledgePage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

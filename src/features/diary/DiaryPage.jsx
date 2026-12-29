@@ -19,6 +19,8 @@ import {
   FolderOpen,
   Printer,
   Palette,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
@@ -78,6 +80,7 @@ export default function DiaryPage() {
   const [diaryTab, setDiaryTab] = useState('pages');
   const [passphrase, setPassphrase] = useState('');
   const [passInput, setPassInput] = useState('');
+  const [showPass, setShowPass] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
   const [activeDate, setActiveDate] = useState(todayKey);
@@ -340,53 +343,106 @@ export default function DiaryPage() {
       ? { backgroundColor: 'var(--paper-bg)' }
       : undefined;
 
-  // Locked Book Cover View
+  // Locked Book Cover View (Heirloom Hardcover Journal)
   if (!unlocked || !bookOpen) {
     return (
-      <div className="max-w-lg mx-auto py-8">
-        <div
-          className={`rounded-[2rem] border-2 border-white/10 bg-gradient-to-br ${coverDesign.bg} ${coverDesign.text} p-8 shadow-2xl relative overflow-hidden space-y-6`}
-        >
-          <div className="absolute top-0 right-10 w-6 h-20 bg-[#b84a39] shadow-md rounded-b-sm" />
+      <div className="max-w-lg mx-auto py-6 sm:py-10 px-2">
+        <div className="relative">
+          {/* Stacked page edges peeking out on the right */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-y-3 -right-2 w-4 rounded-r-2xl bg-gradient-to-r from-[#d8ccb8] to-[#f3ead8] dark:from-[#3a352c] dark:to-[#4a4338] shadow-md"
+          />
 
-          <div className="space-y-2 pt-4">
-            <p className="text-xs uppercase tracking-[0.2em] opacity-80">Private Journal</p>
-            <h2 className="text-3xl font-serif-display font-semibold">Quiet Pages</h2>
-            <p className="text-xs opacity-80">
-              A calm space with no streaks, no targets, and end-to-end device encryption.
-            </p>
-          </div>
-
-          <div className="rounded-2xl bg-black/25 p-4 text-xs flex items-start gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
-            <span>
-              Your passphrase is <strong>never stored</strong>. If you forget it, your encrypted
-              diary entries cannot be recovered.
-            </span>
-          </div>
-
-          <form onSubmit={handleUnlock} className="space-y-3">
-            <label className="block text-xs opacity-90">
-              {diaryDocs.length > 0
-                ? 'Enter your diary passphrase to unlock'
-                : 'Create a diary passphrase to begin'}
-            </label>
-            <input
-              type="password"
-              required
-              value={passInput}
-              onChange={(e) => setPassInput(e.target.value)}
-              placeholder="Passphrase..."
-              className="w-full px-4 py-3 rounded-xl bg-black/30 border border-white/15 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-amber-300/60"
+          <div
+            className={`relative rounded-r-[2rem] rounded-l-xl border border-white/15 bg-gradient-to-br ${coverDesign.bg} ${coverDesign.text} p-7 sm:p-10 shadow-2xl overflow-hidden space-y-6`}
+          >
+            {/* Left Book Spine Ridges */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-y-0 left-0 w-7 bg-gradient-to-r from-black/40 via-white/5 to-black/25 border-r border-black/30"
             />
-            <button
-              type="submit"
-              className="w-full py-3 rounded-xl bg-[#e6ccb2] text-[#3e2723] font-semibold text-sm flex items-center justify-center gap-2 hover:opacity-95"
-            >
-              <Unlock className="w-4 h-4" />
-              Open Diary
-            </button>
-          </form>
+
+            {/* Inner Gold Stitched Border */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-4 left-10 rounded-2xl border border-dashed border-[#e6ccb2]/30"
+            />
+
+            {/* Silk Ribbon Bookmark with V-notch */}
+            <div
+              aria-hidden="true"
+              className="absolute top-0 right-10 w-7 h-24 bg-gradient-to-b from-[#b84a39] to-[#8f3325] shadow-lg"
+              style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%)' }}
+            />
+
+            <div className="relative pl-6 space-y-5 pt-2">
+              {/* Embossed Bookplate Header */}
+              <div className="text-center space-y-2 py-3 px-4 rounded-2xl bg-black/15 border border-[#e6ccb2]/20">
+                <svg viewBox="0 0 64 24" className="w-14 h-5 mx-auto opacity-80" aria-hidden="true">
+                  <path
+                    d="M8 12h16M40 12h16M32 4c2 4 5 6 5 8a5 5 0 1 1-10 0c0-2 3-4 5-8z"
+                    fill="none"
+                    stroke="#e6ccb2"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <p className="text-[10px] uppercase tracking-[0.28em] text-[#e6ccb2]/85">
+                  Private Encrypted Journal
+                </p>
+                <h2 className="text-3xl sm:text-4xl font-serif-display font-semibold tracking-tight">
+                  Quiet Pages
+                </h2>
+                <p className="text-xs opacity-80 max-w-xs mx-auto">
+                  No streaks, no targets — just your thoughts, encrypted on your device before saving.
+                </p>
+              </div>
+
+              {/* Passphrase Warning */}
+              <div className="rounded-2xl bg-black/25 border border-amber-300/20 p-3.5 text-xs flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                <span className="leading-relaxed">
+                  Your passphrase is <strong>never stored</strong>. If you forget it, your
+                  encrypted entries cannot be recovered.
+                </span>
+              </div>
+
+              {/* Brass Clasp Passphrase Form */}
+              <form onSubmit={handleUnlock} className="space-y-3.5">
+                <label className="block text-xs font-medium text-[#e6ccb2]">
+                  {diaryDocs.length > 0
+                    ? 'Enter your passphrase to unseal the diary'
+                    : 'Create a passphrase to seal your new diary'}
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPass ? 'text' : 'password'}
+                    required
+                    value={passInput}
+                    onChange={(e) => setPassInput(e.target.value)}
+                    placeholder="Passphrase..."
+                    className="w-full pl-4 pr-11 py-3 rounded-xl bg-black/30 border border-[#e6ccb2]/25 text-white placeholder:text-white/45 focus:outline-none focus:ring-2 focus:ring-[#e6ccb2]/60"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPass((s) => !s)}
+                    aria-label={showPass ? 'Hide passphrase' : 'Show passphrase'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-white/60 hover:text-white"
+                  >
+                    {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-[#edd5bc] to-[#d9b896] text-[#35201a] font-semibold text-sm flex items-center justify-center gap-2 shadow-lg hover:opacity-95 transition-opacity cursor-pointer"
+                >
+                  <Unlock className="w-4 h-4" />
+                  Unseal & Open Diary
+                </button>
+              </form>
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -564,27 +620,35 @@ export default function DiaryPage() {
             </div>
           )}
 
-          {/* Uncluttered Writing Page */}
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeDate}
-              initial={reducedMotion ? false : { opacity: 0, x: pageDir * 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={reducedMotion ? {} : { opacity: 0, x: -pageDir * 20 }}
-              transition={{ duration: 0.22 }}
-              style={paperStyleObj}
-              className={`relative rounded-3xl border border-[var(--border-subtle)] ${
-                stylePrefs.paper === 'lined' || !stylePrefs.paper ? 'diary-paper' : ''
-              } shadow-lg overflow-hidden`}
-            >
-              <div
-                className="absolute top-0 right-8 w-5 h-12 bg-[#b84a39] shadow-sm flex items-end justify-center pb-1"
-                title="Bookmark"
+          {/* Uncluttered Open Book Writing Page */}
+          <div className={`p-2 sm:p-3 rounded-[2rem] bg-gradient-to-br ${coverDesign.bg} shadow-2xl`}>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeDate}
+                initial={reducedMotion ? false : { opacity: 0, x: pageDir * 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={reducedMotion ? {} : { opacity: 0, x: -pageDir * 20 }}
+                transition={{ duration: 0.22 }}
+                style={paperStyleObj}
+                className={`relative rounded-[1.5rem] border border-black/10 ${
+                  stylePrefs.paper === 'lined' || !stylePrefs.paper ? 'diary-paper' : ''
+                } shadow-inner overflow-hidden`}
               >
-                <Bookmark className="w-3 h-3 text-white/90" />
-              </div>
+                {/* Left page spine shadow */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-black/10 to-transparent"
+                />
+                {/* Silk Ribbon Bookmark */}
+                <div
+                  className="absolute top-0 right-8 w-6 h-14 bg-gradient-to-b from-[#b84a39] to-[#8f3325] shadow-md flex items-end justify-center pb-2.5"
+                  style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%)' }}
+                  title="Bookmark"
+                >
+                  <Bookmark className="w-3 h-3 text-white/90" />
+                </div>
 
-              <div className="pl-10 sm:pl-16 pr-6 sm:pr-10 py-8 diary-margin-line ml-4 sm:ml-8 space-y-4">
+                <div className="pl-10 sm:pl-16 pr-6 sm:pr-10 py-8 diary-margin-line ml-4 sm:ml-8 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex-1 min-w-0">
                     <p className="text-xs text-[var(--text-secondary)]">
@@ -692,6 +756,7 @@ export default function DiaryPage() {
               </div>
             </motion.div>
           </AnimatePresence>
+          </div>
 
           {onThisDay.length > 0 && (
             <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2">

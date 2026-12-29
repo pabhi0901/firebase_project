@@ -25,6 +25,14 @@ import {
   saveDiaryEntryDoc,
   saveDiaryItemDoc,
   deleteDiaryEntryDoc,
+  fetchMoneyConfig,
+  saveMoneyConfig,
+  fetchMoneyTxByMonth,
+  saveMoneyTxDoc,
+  deleteMoneyTxDoc,
+  saveKnowledgeDoc,
+  deleteKnowledgeDoc,
+  fetchKnowledgeNotesPage,
   deleteAllUserData,
 } from '../lib/db';
 import { encryptDiaryPayload } from '../lib/crypto';
@@ -36,6 +44,24 @@ import { useReminders } from '../hooks/useReminders';
 import { DarkModeWipe } from '../components/effects/Effects';
 
 const AppContext = createContext(null);
+
+export const DEFAULT_MONEY_CONFIG = {
+  currency: 'INR',
+  categories: [
+    { id: 'food', name: 'Food & Dining', type: 'expense', color: '#ea7b58' },
+    { id: 'transport', name: 'Transport', type: 'expense', color: '#4e8be6' },
+    { id: 'bills', name: 'Bills & Utilities', type: 'expense', color: '#9e6ca1' },
+    { id: 'shopping', name: 'Shopping', type: 'expense', color: '#e5a34d' },
+    { id: 'health', name: 'Health', type: 'expense', color: '#3f9468' },
+    { id: 'salary', name: 'Salary', type: 'income', color: '#3f9468' },
+    { id: 'freelance', name: 'Freelance', type: 'income', color: '#4e8be6' },
+  ],
+  overallBudgetPaise: 0,
+  categoryBudgetsPaise: {},
+  bills: [],
+  savingsGoals: [],
+  debts: [],
+};
 
 export function AppProvider({ children }) {
   const { todayKey, yesterdayKey, timezone } = useLocalDate();
@@ -52,6 +78,17 @@ export function AppProvider({ children }) {
   const [vision, setVision] = useState([]);
   const [diaryDocs, setDiaryDocs] = useState([]);
   const [diaryLoaded, setDiaryLoaded] = useState(false);
+
+  // Money state (loaded by month)
+  const [moneyConfig, setMoneyConfig] = useState(DEFAULT_MONEY_CONFIG);
+  const [moneyTxByMonth, setMoneyTxByMonth] = useState({});
+
+  // Knowledge state (loaded on demand / paginated)
+  const [knowledgeSubjects, setKnowledgeSubjects] = useState([]);
+  const [knowledgeTopics, setKnowledgeTopics] = useState([]);
+  const [knowledgeNotes, setKnowledgeNotes] = useState([]);
+  const [knowledgeMedia, setKnowledgeMedia] = useState([]);
+  const [knowledgeLoaded, setKnowledgeLoaded] = useState(false);
 
   // Theme wipe state
   const [wipeState, setWipeState] = useState({ active: false, targetTheme: 'light' });
@@ -114,6 +151,16 @@ export function AppProvider({ children }) {
         setDaysMap(days);
         setGoals(goalList);
         setVision(visionList.sort((a, b) => (a.order ?? 0) - (b.order ?? 0)));
+
+        // Lightweight initial fetches for enabled optional modules (for Today due items)
+        if (prof.preferences?.features?.money !== false) {
+          const mCfg = await fetchMoneyConfig(firebaseUser.uid);
+          if (mCfg) setMoneyConfig({ ...DEFAULT_MONEY_CONFIG, ...mCfg });
+        }
+        if (prof.preferences?.features?.knowledge !== false) {
+          const recentNotes = await fetchKnowledgeNotesPage(firebaseUser.uid, null, 30);
+          setKnowledgeNotes(recentNotes);
+        }
       } catch (err) {
         console.error('Firestore loadUserData error:', err);
         toast.error(
@@ -141,6 +188,13 @@ export function AppProvider({ children }) {
       setVision([]);
       setDiaryDocs([]);
       setDiaryLoaded(false);
+      setMoneyConfig(DEFAULT_MONEY_CONFIG);
+      setMoneyTxByMonth({});
+      setKnowledgeSubjects([]);
+      setKnowledgeTopics([]);
+      setKnowledgeNotes([]);
+      setKnowledgeMedia([]);
+      setKnowledgeLoaded(false);
     }
   }, [user, loadUserData]);
 
@@ -581,6 +635,119 @@ export function AppProvider({ children }) {
     toast.success('Added to Gratitude Jar');
   };
 
+  // --- MONEY ACTIONS ---
+  const loadMoneyMonth = useCallback(
+    async (monthKey) => {
+      if (!user || !monthKey || moneyTxByMonth[monthKey]) return;
+      const list = await fetchMoneyTxByMonth(user.uid, monthKey);
+      setMoneyTxByMonth((prev) => ({ ...prev, [monthKey]: list }));
+    },
+    [user, moneyTxByMonth]
+  );
+
+  const updateMoneyConfig = async (patch) => {
+    if (!user) return;
+    const next = { ...moneyConfig, ...patch };
+    setMoneyConfig(next);
+    await saveMoneyConfig(user.uid, next);
+  };
+
+  const upsertMoneyTx = async (tx) => {
+    if (!user) return;
+    const monthKey = tx.date.slice(0, 7);
+    setMoneyTxByMonth((prev) => {
+      const list = prev[monthKey] || [];
+      const exists = list.some((x) => x.id === tx.id);
+      const updated = exists ? list.map((x) => (x.id === tx.id ? tx : x)) : [tx, ...list];
+      return { ...prev, [monthKey]: updated.sort((a, b) => b.date.localeCompare(a.date)) };
+    });
+    await saveMoneyTxDoc(user.uid, tx);
+    toast.success('Transaction saved');
+  };
+
+  const removeMoneyTx = async (tx) => {
+    if (!user) return;
+    const monthKey = tx.date.slice(0, 7);
+    setMoneyTxByMonth((prev) => ({
+      ...prev,
+      [monthKey]: (prev[monthKey] || []).filter((x) => x.id !== tx.id),
+    }));
+    await deleteMoneyTxDoc(user.uid, tx.id);
+    runWithUndo('Deleted transaction', async () => {
+      setMoneyTxByMonth((prev) => ({
+        ...prev,
+        [monthKey]: [tx, ...(prev[monthKey] || [])].sort((a, b) => b.date.localeCompare(a.date)),
+      }));
+      await saveMoneyTxDoc(user.uid, tx);
+    });
+  };
+
+  // --- KNOWLEDGE ACTIONS ---
+  const loadKnowledgeBase = useCallback(async () => {
+    if (!user || knowledgeLoaded) return;
+    const [subs, tops, media, notes] = await Promise.all([
+      fetchCollection(user.uid, 'knowledgeSubjects'),
+      fetchCollection(user.uid, 'knowledgeTopics'),
+      fetchCollection(user.uid, 'knowledgeMedia'),
+      fetchKnowledgeNotesPage(user.uid, null, 40),
+    ]);
+    setKnowledgeSubjects(subs.sort((a, b) => (a.order ?? 0) - (b.order ?? 0)));
+    setKnowledgeTopics(tops.sort((a, b) => (a.order ?? 0) - (b.order ?? 0)));
+    setKnowledgeMedia(media);
+    setKnowledgeNotes(notes);
+    setKnowledgeLoaded(true);
+  }, [user, knowledgeLoaded]);
+
+  const loadKnowledgeNotesForSubject = useCallback(
+    async (subjectId) => {
+      if (!user) return;
+      const list = await fetchKnowledgeNotesPage(user.uid, subjectId, 60);
+      setKnowledgeNotes((prev) => {
+        const map = new Map(prev.map((n) => [n.id, n]));
+        list.forEach((n) => map.set(n.id, n));
+        return Array.from(map.values());
+      });
+    },
+    [user]
+  );
+
+  const upsertKnowledgeItem = async (subcollection, item) => {
+    if (!user) return;
+    const setter =
+      subcollection === 'knowledgeSubjects'
+        ? setKnowledgeSubjects
+        : subcollection === 'knowledgeTopics'
+        ? setKnowledgeTopics
+        : subcollection === 'knowledgeNotes'
+        ? setKnowledgeNotes
+        : setKnowledgeMedia;
+
+    setter((prev) => {
+      const exists = prev.some((x) => x.id === item.id);
+      return exists ? prev.map((x) => (x.id === item.id ? item : x)) : [item, ...prev];
+    });
+    await saveKnowledgeDoc(user.uid, subcollection, item);
+  };
+
+  const removeKnowledgeItem = async (subcollection, item, label = 'item') => {
+    if (!user) return;
+    const setter =
+      subcollection === 'knowledgeSubjects'
+        ? setKnowledgeSubjects
+        : subcollection === 'knowledgeTopics'
+        ? setKnowledgeTopics
+        : subcollection === 'knowledgeNotes'
+        ? setKnowledgeNotes
+        : setKnowledgeMedia;
+
+    setter((prev) => prev.filter((x) => x.id !== item.id));
+    await deleteKnowledgeDoc(user.uid, subcollection, item.id);
+    runWithUndo(`Deleted ${label}`, async () => {
+      setter((prev) => [item, ...prev]);
+      await saveKnowledgeDoc(user.uid, subcollection, item);
+    });
+  };
+
   const wipeAllData = async () => {
     if (!user) return;
     await deleteAllUserData(user.uid);
@@ -589,6 +756,13 @@ export function AppProvider({ children }) {
     setGoals([]);
     setVision([]);
     setDiaryDocs([]);
+    setMoneyConfig(DEFAULT_MONEY_CONFIG);
+    setMoneyTxByMonth({});
+    setKnowledgeSubjects([]);
+    setKnowledgeTopics([]);
+    setKnowledgeNotes([]);
+    setKnowledgeMedia([]);
+    setKnowledgeLoaded(false);
     setProfile((p) => ({
       ...p,
       startDate: todayKey,
@@ -647,6 +821,20 @@ export function AppProvider({ children }) {
     saveDiaryOneLine,
     saveDiaryGratitude,
     removeDiaryEntry,
+    moneyConfig,
+    moneyTxByMonth,
+    loadMoneyMonth,
+    updateMoneyConfig,
+    upsertMoneyTx,
+    removeMoneyTx,
+    knowledgeSubjects,
+    knowledgeTopics,
+    knowledgeNotes,
+    knowledgeMedia,
+    loadKnowledgeBase,
+    loadKnowledgeNotesForSubject,
+    upsertKnowledgeItem,
+    removeKnowledgeItem,
     wipeAllData,
   };
 

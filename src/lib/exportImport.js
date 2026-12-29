@@ -6,7 +6,19 @@ import { db } from './firebase';
  * Note: Diary entries remain encrypted in export for privacy.
  */
 export async function exportAllDataAsJSON(uid, profile) {
-  const subcollections = ['habits', 'days', 'goals', 'vision', 'diary'];
+  const subcollections = [
+    'habits',
+    'days',
+    'goals',
+    'vision',
+    'diary',
+    'moneyMeta',
+    'moneyTx',
+    'knowledgeSubjects',
+    'knowledgeTopics',
+    'knowledgeNotes',
+    'knowledgeMedia',
+  ];
   const payload = {
     exportedAt: new Date().toISOString(),
     version: 1,
@@ -73,7 +85,19 @@ export async function importDataFromJSON(uid, data) {
   if (!data || typeof data !== 'object') {
     throw new Error('Invalid JSON backup file.');
   }
-  const subcollections = ['habits', 'days', 'goals', 'vision', 'diary'];
+  const subcollections = [
+    'habits',
+    'days',
+    'goals',
+    'vision',
+    'diary',
+    'moneyMeta',
+    'moneyTx',
+    'knowledgeSubjects',
+    'knowledgeTopics',
+    'knowledgeNotes',
+    'knowledgeMedia',
+  ];
   for (const sub of subcollections) {
     const items = Array.isArray(data[sub]) ? data[sub] : [];
     for (let i = 0; i < items.length; i += 400) {

@@ -9,6 +9,7 @@ import {
   query,
   where,
   orderBy,
+  limit,
   writeBatch,
   serverTimestamp,
 } from 'firebase/firestore';
@@ -40,6 +41,8 @@ export function buildInitialProfile(user, todayKey) {
         diary: true,
         focusTimer: true,
         visionBoard: true,
+        money: true,
+        knowledge: true,
       },
     },
     stats: {
@@ -184,11 +187,75 @@ export async function deleteDiaryEntryDoc(uid, dateKey) {
   await deleteDoc(doc(db, 'users', uid, 'diary', dateKey));
 }
 
+// --- MONEY HELPERS ---
+export async function fetchMoneyConfig(uid) {
+  const ref = doc(db, 'users', uid, 'moneyMeta', 'config');
+  const snap = await getDoc(ref);
+  return snap.exists() ? snap.data() : null;
+}
+
+export async function saveMoneyConfig(uid, config) {
+  const ref = doc(db, 'users', uid, 'moneyMeta', 'config');
+  await setDoc(ref, config, { merge: true });
+}
+
+export async function fetchMoneyTxByMonth(uid, monthKey) {
+  const start = `${monthKey}-01`;
+  const end = `${monthKey}-31`;
+  const colRef = collection(db, 'users', uid, 'moneyTx');
+  const q = query(
+    colRef,
+    where('date', '>=', start),
+    where('date', '<=', end),
+    orderBy('date', 'desc')
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+export async function saveMoneyTxDoc(uid, tx) {
+  await setDoc(doc(db, 'users', uid, 'moneyTx', tx.id), tx, { merge: true });
+}
+
+export async function deleteMoneyTxDoc(uid, txId) {
+  await deleteDoc(doc(db, 'users', uid, 'moneyTx', txId));
+}
+
+// --- KNOWLEDGE HELPERS ---
+export async function saveKnowledgeDoc(uid, subcollection, item) {
+  await setDoc(doc(db, 'users', uid, subcollection, item.id), item, { merge: true });
+}
+
+export async function deleteKnowledgeDoc(uid, subcollection, id) {
+  await deleteDoc(doc(db, 'users', uid, subcollection, id));
+}
+
+export async function fetchKnowledgeNotesPage(uid, subjectId = null, maxCount = 40) {
+  const colRef = collection(db, 'users', uid, 'knowledgeNotes');
+  const q = subjectId
+    ? query(colRef, where('subjectId', '==', subjectId), limit(maxCount))
+    : query(colRef, orderBy('updatedAt', 'desc'), limit(maxCount));
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
 /**
  * Deletes all user subcollections and resets the user profile.
  */
 export async function deleteAllUserData(uid) {
-  const subcollections = ['habits', 'days', 'goals', 'vision', 'diary'];
+  const subcollections = [
+    'habits',
+    'days',
+    'goals',
+    'vision',
+    'diary',
+    'moneyMeta',
+    'moneyTx',
+    'knowledgeSubjects',
+    'knowledgeTopics',
+    'knowledgeNotes',
+    'knowledgeMedia',
+  ];
   for (const sub of subcollections) {
     const snap = await getDocs(collection(db, 'users', uid, sub));
     const docs = snap.docs;

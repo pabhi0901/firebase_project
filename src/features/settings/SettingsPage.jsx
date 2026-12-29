@@ -156,6 +156,8 @@ export default function SettingsPage() {
           { key: 'visionBoard', label: 'Vision Board' },
           { key: 'insights', label: 'Insights & Reviews' },
           { key: 'diary', label: 'Encrypted Diary' },
+          { key: 'money', label: 'Money Tracker' },
+          { key: 'knowledge', label: 'Knowledge Base' },
           { key: 'focusTimer', label: 'Focus (Pomodoro) Timer' },
         ].map((f) => (
           <label key={f.key} className="flex items-center justify-between text-sm cursor-pointer py-1">
