@@ -179,26 +179,36 @@ export function AppProvider({ children }) {
       toast.error('Firebase is not configured yet. Check your .env file.');
       return;
     }
+    // Use same-origin redirect directly on deployed domains configured with /__/auth proxy
+    const isSameOriginDeployed =
+      window.location.hostname !== 'localhost' &&
+      window.location.hostname !== '127.0.0.1' &&
+      import.meta.env.VITE_FIREBASE_AUTH_DOMAIN === window.location.host;
+
+    if (isSameOriginDeployed) {
+      await signInWithRedirect(auth, googleProvider);
+      return;
+    }
+
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      if (err?.code === 'auth/popup-blocked') {
-        const isSameOrigin =
+      if (err?.code === 'auth/cancelled-popup-request') return;
+      if (
+        err?.code === 'auth/popup-blocked' ||
+        err?.code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        if (
           window.location.hostname === 'localhost' ||
-          window.location.hostname === '127.0.0.1' ||
-          import.meta.env.VITE_FIREBASE_AUTH_DOMAIN === window.location.host;
-        if (isSameOrigin) {
+          window.location.hostname === '127.0.0.1'
+        ) {
           await signInWithRedirect(auth, googleProvider);
           return;
         }
         toast.error(
-          'Pop-up was blocked by your browser. Allow pop-ups for this site (click the tune/lock icon in the address bar → Site settings → Pop-ups and redirects → Allow), then try again.',
+          'Pop-up was blocked. Make sure VITE_FIREBASE_AUTH_DOMAIN in Vercel is set to firebase-project-gray-kappa.vercel.app and redeployed, or allow pop-ups.',
           { duration: 9000 }
         );
-        return;
-      }
-      if (err?.code === 'auth/operation-not-supported-in-this-environment') {
-        await signInWithRedirect(auth, googleProvider);
         return;
       }
       toast.error(err?.message || 'Sign in failed');
