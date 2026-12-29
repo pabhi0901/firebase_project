@@ -172,7 +172,7 @@ function SortableHabitItem({
 
   const rowContent = (
     <div
-      className="group flex items-center gap-3.5 p-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-base)]/60 hover:-translate-y-0.5 transition-all"
+      className="group flex items-center gap-2.5 sm:gap-3.5 p-3 sm:p-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-base)]/60 hover:-translate-y-0.5 transition-all"
       style={{
         backgroundImage: isDone ? `linear-gradient(135deg, ${cat.soft}, transparent 65%)` : undefined,
       }}
@@ -183,17 +183,17 @@ function SortableHabitItem({
           {...attributes}
           {...listeners}
           aria-label={`Reorder ${displayTitle}`}
-          className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-grab active:cursor-grabbing touch-none"
+          className="hidden sm:inline-flex text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-grab active:cursor-grabbing touch-none"
         >
           <GripVertical className="w-4 h-4" />
         </button>
       )}
 
       <div
-        className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+        className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0"
         style={{ backgroundColor: cat.soft, color: cat.hex }}
       >
-        <CatIcon className="w-5 h-5" />
+        <CatIcon className="w-4 h-4 sm:w-5 sm:h-5" />
       </div>
 
       <div className="flex-1 min-w-0 space-y-1">
@@ -372,6 +372,7 @@ export default function TodayPage() {
   const [newTargetText, setNewTargetText] = useState('');
   const [newSubtaskText, setNewSubtaskText] = useState({});
   const [showTemplates, setShowTemplates] = useState(false);
+  const [showMobileOptions, setShowMobileOptions] = useState(false);
   const [confettiKey, setConfettiKey] = useState(0);
   const prevAllDoneRef = useRef(false);
 
@@ -791,9 +792,9 @@ export default function TodayPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {/* Mobile-only date picker (desktop uses top-right header bar) */}
-          <label className="sm:hidden inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 shrink-0">
+          {/* Mobile-only compact date picker */}
+          <label className="sm:hidden inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)]">
             <Calendar className="w-3.5 h-3.5" />
             <input
               type="date"
@@ -808,46 +809,61 @@ export default function TodayPage() {
                 else setSelectedDate(val);
               }}
               aria-label="Select date"
-              className="bg-transparent focus:outline-none text-xs font-medium w-[104px]"
+              className="bg-transparent focus:outline-none text-xs font-medium w-[102px]"
             />
           </label>
 
           {!readOnly && (
             <>
+              {/* Desktop: all pills inline; Mobile: Options toggle + Add Habit */}
               <button
                 type="button"
-                onClick={() => toggleRestDay(todayKey)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-                  todayDoc.isRestDay
-                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
+                onClick={() => setShowMobileOptions((o) => !o)}
+                className="sm:hidden inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
               >
-                <Coffee className="w-3.5 h-3.5" />
-                Rest Day
+                Options
               </button>
 
-              <button
-                type="button"
-                onClick={() => toggleVacationMode(!vacationMode?.active)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-                  vacationMode?.active
-                    ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
+              <div
+                className={`${
+                  showMobileOptions ? 'flex w-full pt-1' : 'hidden'
+                } sm:flex flex-wrap items-center gap-2`}
               >
-                <Plane className="w-3.5 h-3.5" />
-                Vacation Mode
-              </button>
+                <button
+                  type="button"
+                  onClick={() => toggleRestDay(todayKey)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                    todayDoc.isRestDay
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Coffee className="w-3.5 h-3.5" />
+                  Rest Day
+                </button>
 
-              <button
-                type="button"
-                onClick={() => setShowTemplates((s) => !s)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-[#ea7b58]" />
-                Templates
-              </button>
+                <button
+                  type="button"
+                  onClick={() => toggleVacationMode(!vacationMode?.active)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                    vacationMode?.active
+                      ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Plane className="w-3.5 h-3.5" />
+                  Vacation Mode
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowTemplates((s) => !s)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#ea7b58]" />
+                  Templates
+                </button>
+              </div>
 
               <button
                 type="button"
@@ -955,12 +971,12 @@ export default function TodayPage() {
           )}
 
           {/* UNIFIED TARGETS & GOALS CARD */}
-          <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--card-shadow)] p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-xl font-serif-display font-medium">
+          <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--card-shadow)] p-4 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg sm:text-xl font-serif-display font-medium">
                 {isPastDate ? `Targets & Goals (${selectedDate})` : "Today's Main Targets & Goals"}
               </h2>
-              <span className="px-3 py-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-base)]/60 text-xs text-[var(--text-secondary)] tabular-nums">
+              <span className="px-2.5 py-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-base)]/60 text-[11px] sm:text-xs text-[var(--text-secondary)] tabular-nums">
                 {unifiedDone} of {unifiedTotal} done{!isPastDate ? ` • ${freeSlots} slots free` : ''}
               </span>
             </div>
@@ -1223,8 +1239,8 @@ export default function TodayPage() {
           </section>
 
           {/* DAILY HABITS CARD */}
-          <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--card-shadow)] p-5 sm:p-6 space-y-5">
-            <h2 className="text-xl font-serif-display font-medium">Daily Habits</h2>
+          <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--card-shadow)] p-4 sm:p-6 space-y-4 sm:space-y-5">
+            <h2 className="text-lg sm:text-xl font-serif-display font-medium">Daily Habits</h2>
 
             {visibleHabits.length === 0 ? (
               <div className="space-y-6 py-2">
@@ -1383,9 +1399,9 @@ export default function TodayPage() {
         {/* RIGHT COLUMN (4 cols): This Week, How are you feeling?, Mood Flow */}
         <div className="lg:col-span-4 space-y-6">
           {/* THIS WEEK (Mon-Sun, empty before startDate & future days, today highlighted) */}
-          <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--card-shadow)] p-5 space-y-4">
+          <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--card-shadow)] p-4 sm:p-5 space-y-3 sm:space-y-4">
             <h2 className="text-lg font-serif-display font-medium">This Week</h2>
-            <div className="grid grid-cols-7 gap-1.5 text-center">
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center">
               {weekStripDays.map((d) => {
                 const isToday = d.key === todayKey;
                 const isSelected = d.key === selectedDate;
@@ -1395,7 +1411,7 @@ export default function TodayPage() {
                     type="button"
                     disabled={d.isEmptyDay}
                     onClick={() => !d.isEmptyDay && setSelectedDate(d.key)}
-                    className={`flex flex-col items-center gap-2 py-1 rounded-2xl transition-all ${
+                    className={`flex flex-col items-center gap-1.5 sm:gap-2 py-1 rounded-2xl transition-all ${
                       d.isEmptyDay ? 'cursor-default opacity-45' : 'cursor-pointer hover:opacity-90'
                     }`}
                   >
@@ -1403,7 +1419,7 @@ export default function TodayPage() {
                       {d.short}
                     </span>
                     <div
-                      className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
+                      className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-all ${
                         isToday
                           ? 'bg-gradient-to-br from-[#ea7b58] to-[#c95f44] text-white shadow-md shadow-[#ea7b58]/40'
                           : isSelected
@@ -1429,11 +1445,11 @@ export default function TodayPage() {
           </section>
 
           {/* HOW ARE YOU FEELING? */}
-          <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--card-shadow)] p-5 space-y-4">
+          <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--card-shadow)] p-4 sm:p-5 space-y-3 sm:space-y-4">
             <h2 className="text-lg font-serif-display font-medium">
               {isPastDate ? `Mood on ${selectedDate}` : 'How are you feeling?'}
             </h2>
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
               {MOODS.map((m) => {
                 const selected = activeDoc.mood === m.val;
                 return (

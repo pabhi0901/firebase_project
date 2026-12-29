@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { motion } from 'motion/react';
+import { toast } from 'sonner';
 import {
   Sun,
   Moon,
@@ -15,6 +16,7 @@ import {
   LogOut,
   Sparkles,
   Calendar,
+  Download,
 } from 'lucide-react';
 import { useApp } from './AppContext';
 import { AvatarFanOut, TextDecode } from '../components/effects/Effects';
@@ -36,6 +38,46 @@ export default function AppShell() {
   } = useApp();
   const location = useLocation();
   const features = profile?.preferences?.features || {};
+
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [isInstalled, setIsInstalled] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.matchMedia?.('(display-mode: standalone)')?.matches ||
+      Boolean(window.navigator?.standalone)
+    );
+  });
+
+  useEffect(() => {
+    const onBeforeInstall = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    const onAppInstalled = () => {
+      setIsInstalled(true);
+      setInstallPrompt(null);
+      toast.success('Bloom installed!');
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (installPrompt) {
+      installPrompt.prompt();
+      const { outcome } = await installPrompt.userChoice;
+      if (outcome === 'accepted') setInstallPrompt(null);
+    } else {
+      toast.info(
+        'To install: use your browser menu → "Install app" / "Add to Home Screen".',
+        { duration: 6000 }
+      );
+    }
+  };
 
   const navItems = [
     { to: '/', label: 'Today', icon: CheckCircle2, show: true },
@@ -172,6 +214,17 @@ export default function AppShell() {
           </div>
 
           <div className="flex items-center gap-2">
+            {!isInstalled && (
+              <button
+                type="button"
+                onClick={handleInstallApp}
+                title="Install Bloom app"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent)] transition-colors"
+              >
+                <Download className="w-3.5 h-3.5 text-[var(--accent)]" />
+                <span className="hidden sm:inline">Install App</span>
+              </button>
+            )}
             {location.pathname === '/' && (
               <label
                 title="View date"
