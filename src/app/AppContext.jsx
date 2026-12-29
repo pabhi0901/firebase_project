@@ -182,10 +182,22 @@ export function AppProvider({ children }) {
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      if (
-        err?.code === 'auth/popup-blocked' ||
-        err?.code === 'auth/operation-not-supported-in-this-environment'
-      ) {
+      if (err?.code === 'auth/popup-blocked') {
+        const isSameOrigin =
+          window.location.hostname === 'localhost' ||
+          window.location.hostname === '127.0.0.1' ||
+          import.meta.env.VITE_FIREBASE_AUTH_DOMAIN === window.location.host;
+        if (isSameOrigin) {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        }
+        toast.error(
+          'Pop-up was blocked by your browser. Allow pop-ups for this site (click the tune/lock icon in the address bar → Site settings → Pop-ups and redirects → Allow), then try again.',
+          { duration: 9000 }
+        );
+        return;
+      }
+      if (err?.code === 'auth/operation-not-supported-in-this-environment') {
         await signInWithRedirect(auth, googleProvider);
         return;
       }
