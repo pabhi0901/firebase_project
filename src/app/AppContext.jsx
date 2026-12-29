@@ -1,5 +1,11 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  signOut,
+} from 'firebase/auth';
 import { toast } from 'sonner';
 import { auth, googleProvider, isFirebaseConfigured } from '../lib/firebase';
 import {
@@ -74,6 +80,9 @@ export function AppProvider({ children }) {
       setAuthLoading(false);
       return;
     }
+    getRedirectResult(auth).catch((err) => {
+      if (err?.code) toast.error(err.message || 'Sign in failed');
+    });
     const unsub = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
       setAuthLoading(false);
@@ -173,6 +182,13 @@ export function AppProvider({ children }) {
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
+      if (
+        err?.code === 'auth/popup-blocked' ||
+        err?.code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        await signInWithRedirect(auth, googleProvider);
+        return;
+      }
       toast.error(err?.message || 'Sign in failed');
     }
   };
