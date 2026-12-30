@@ -167,7 +167,7 @@ export function AvatarFanOut({ user, actions = [], reducedMotion = false }) {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-label="Profile menu"
-        className="flex items-center gap-2 rounded-full p-1 pr-3 border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent)] transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+        className="flex items-center justify-center gap-2 rounded-full p-1 sm:pr-3 border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent)] transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
       >
         {user?.photoURL && !imgError ? (
           <img

@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { X, AlertTriangle } from 'lucide-react';
+import CustomSelect from '../../components/CustomSelect';
 import {
   PLATFORMS,
   DIFFICULTIES,
@@ -34,7 +35,7 @@ export default function CodingModal({
   const [revWeekdays, setRevWeekdays] = useState(
     initialQuestion?.revisionSchedule?.weekdays ||
       initialQuestion?.reminder?.weekdays ||
-      [1, 3, 5]
+      [parseDateKey(todayKey).getDay()]
   );
   const [revEveryN, setRevEveryN] = useState(
     initialQuestion?.revisionSchedule?.everyN ||
@@ -106,7 +107,7 @@ export default function CodingModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-label={initialQuestion ? 'Edit question' : 'Add question'}
@@ -164,39 +165,33 @@ export default function CodingModal({
           <div className="grid grid-cols-3 gap-2.5">
             <div>
               <label className="block text-xs text-[var(--text-secondary)] mb-1">Platform</label>
-              <select
+              <CustomSelect
+                size="sm"
+                ariaLabel="Platform"
                 value={platform}
-                onChange={(e) => setPlatform(e.target.value)}
-                className="w-full px-2.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-base)] text-xs"
-              >
-                {PLATFORMS.map((p) => (
-                  <option key={p} value={p}>{p}</option>
-                ))}
-              </select>
+                onChange={setPlatform}
+                options={PLATFORMS}
+              />
             </div>
             <div>
               <label className="block text-xs text-[var(--text-secondary)] mb-1">Difficulty</label>
-              <select
+              <CustomSelect
+                size="sm"
+                ariaLabel="Difficulty"
                 value={difficulty}
-                onChange={(e) => setDifficulty(e.target.value)}
-                className="w-full px-2.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-base)] text-xs"
-              >
-                {DIFFICULTIES.map((d) => (
-                  <option key={d} value={d}>{d}</option>
-                ))}
-              </select>
+                onChange={setDifficulty}
+                options={DIFFICULTIES}
+              />
             </div>
             <div>
               <label className="block text-xs text-[var(--text-secondary)] mb-1">Status</label>
-              <select
+              <CustomSelect
+                size="sm"
+                ariaLabel="Status"
                 value={status}
-                onChange={(e) => setStatus(e.target.value)}
-                className="w-full px-2.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-base)] text-xs"
-              >
-                {CODING_STATUSES.map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
+                onChange={setStatus}
+                options={CODING_STATUSES}
+              />
             </div>
           </div>
 
@@ -221,17 +216,27 @@ export default function CodingModal({
                 <label className="block text-[11px] text-[var(--text-secondary)] mb-1">
                   Repeat
                 </label>
-                <select
+                <CustomSelect
+                  size="sm"
+                  ariaLabel="Revision repeat"
                   value={revFreq}
-                  onChange={(e) => setRevFreq(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
-                >
-                  <option value="once">Once on date</option>
-                  <option value="daily">Daily</option>
-                  <option value="weekly">Weekly on chosen days</option>
-                  <option value="every_n">Every N days</option>
-                  <option value="monthly">Monthly</option>
-                </select>
+                  onChange={(nextFreq) => {
+                    setRevFreq(nextFreq);
+                    if (nextFreq === 'weekly') {
+                      const startDay = parseDateKey(revisionDate || todayKey).getDay();
+                      setRevWeekdays((prev) =>
+                        prev.includes(startDay) ? prev : [...prev, startDay]
+                      );
+                    }
+                  }}
+                  options={[
+                    { value: 'once', label: 'Once on date' },
+                    { value: 'daily', label: 'Daily' },
+                    { value: 'weekly', label: 'Weekly on chosen days' },
+                    { value: 'every_n', label: 'Every N days' },
+                    { value: 'monthly', label: 'Monthly' },
+                  ]}
+                />
               </div>
               <div>
                 <label className="block text-[11px] text-[var(--text-secondary)] mb-1">
@@ -240,7 +245,14 @@ export default function CodingModal({
                 <input
                   type="date"
                   value={revisionDate}
-                  onChange={(e) => setRevisionDate(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setRevisionDate(val);
+                    if (val && revFreq === 'weekly') {
+                      const d = parseDateKey(val).getDay();
+                      setRevWeekdays((prev) => (prev.includes(d) ? prev : [...prev, d]));
+                    }
+                  }}
                   className="w-full px-2.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
                 />
               </div>

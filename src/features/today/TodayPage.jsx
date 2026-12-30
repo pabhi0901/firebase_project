@@ -163,11 +163,11 @@ function SortableHabitItem({
   const CatIcon = cat.Icon;
 
   const isDone = statusInfo.state === 'done' || statusInfo.state === 'done_late';
-  const isCrossed =
-    isDone ||
+  const isMissedOrSkipped =
     statusInfo.state === 'skipped' ||
     statusInfo.state === 'missed' ||
     statusInfo.state === 'moved_forward';
+  const isCrossed = isMissedOrSkipped;
   const isPaused = statusInfo.state === 'paused';
   const currentVal = statusInfo.log?.value ?? statusInfo.value ?? 0;
   const pct =
@@ -179,9 +179,13 @@ function SortableHabitItem({
 
   const rowContent = (
     <div
-      className="group flex items-center gap-2.5 sm:gap-3.5 p-3 sm:p-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-base)]/60 hover:-translate-y-0.5 transition-all"
+      className={`group flex items-center gap-2 sm:gap-3.5 p-3 sm:p-3.5 rounded-2xl border transition-all min-w-0 overflow-hidden ${
+        isDone
+          ? 'border-emerald-500/35 bg-gradient-to-r from-emerald-500/10 via-emerald-500/5 to-transparent shadow-[0_6px_20px_-8px_rgba(16,185,129,0.25)]'
+          : 'border-[var(--border-subtle)] bg-[var(--bg-base)]/60 hover:-translate-y-0.5'
+      }`}
       style={{
-        backgroundImage: isDone ? `linear-gradient(135deg, ${cat.soft}, transparent 65%)` : undefined,
+        backgroundImage: isDone ? undefined : undefined,
       }}
     >
       {!readOnly && (
@@ -206,7 +210,7 @@ function SortableHabitItem({
       <div className="flex-1 min-w-0 space-y-1">
         <div className="flex items-center gap-2 flex-wrap">
           <span
-            className={`text-sm font-semibold ${
+            className={`text-sm font-semibold break-words ${
               isCrossed ? 'line-through text-[var(--text-secondary)]' : ''
             }`}
           >
@@ -392,6 +396,7 @@ export default function TodayPage() {
   const vacationMode = profile?.vacationMode;
   const features = profile?.preferences?.features || {};
   const isPastDate = selectedDate < todayKey;
+  const isFutureDate = selectedDate > todayKey;
   const readOnly = isPastDate;
 
   // Due bills & due repayments (only when Money module is enabled)
@@ -440,11 +445,7 @@ export default function TodayPage() {
   const [revDifficultyRating, setRevDifficultyRating] = useState('Okay');
 
   useEffect(() => {
-    setSelectedDate((prev) => (prev > todayKey ? todayKey : prev));
-  }, [todayKey]);
-
-  useEffect(() => {
-    if (selectedDate && selectedDate < todayKey) {
+    if (selectedDate && selectedDate !== todayKey) {
       ensureDayLoaded(selectedDate);
     }
   }, [selectedDate, todayKey, ensureDayLoaded]);
@@ -524,14 +525,14 @@ export default function TodayPage() {
   }, [visibleHabits, targets, applicableGoals, goals, selectedDate, todayKey, startDateKey, activeDoc, daysMap, vacationMode]);
 
   useEffect(() => {
-    const allDone = !isPastDate && dayStats.total > 0 && dayStats.left === 0;
+    const allDone = !isPastDate && !isFutureDate && dayStats.total > 0 && dayStats.left === 0;
     if (allDone && !prevAllDoneRef.current) {
       setConfettiKey((k) => k + 1);
     }
     prevAllDoneRef.current = allDone;
-  }, [isPastDate, dayStats.total, dayStats.left]);
+  }, [isPastDate, isFutureDate, dayStats.total, dayStats.left]);
 
-  // Monday-to-Sunday Week Strip from real date; empty before startDate and future days
+  // Monday-to-Sunday Week Strip from real date; empty before startDate, clickable for future planning
   const weekStripDays = useMemo(() => {
     const bounds = getPeriodBounds('weekly', selectedDate);
     return eachDayOfInterval({
@@ -539,10 +540,11 @@ export default function TodayPage() {
       end: parseDateKey(bounds.end),
     }).map((d) => {
       const key = getLocalDateKey(d);
-      const isEmptyDay = Boolean((startDateKey && key < startDateKey) || key > todayKey);
+      const isBeforeStart = Boolean(startDateKey && key < startDateKey);
+      const isEmptyDay = Boolean(isBeforeStart || key > todayKey);
       const doc = daysMap[key];
       let hasActivity = false;
-      if (!isEmptyDay && doc) {
+      if (!isBeforeStart && doc) {
         const habitDone = Object.values(doc.habitLogs || {}).some(
           (l) => l.status === 'done' || l.status === 'done_late'
         );
@@ -554,6 +556,7 @@ export default function TodayPage() {
         key,
         short: format(d, 'EEEEE'), // M, T, W, T, F, S, S
         dayNum: format(d, 'd'),
+        isBeforeStart,
         isEmptyDay,
         hasActivity,
       };
@@ -573,7 +576,7 @@ export default function TodayPage() {
 
   // Yesterday's missed items
   const yesterdayMissed = useMemo(() => {
-    if (isPastDate || isBeforeStartDate(yesterdayKey, startDateKey)) return [];
+    if (isPastDate || isFutureDate || isBeforeStartDate(yesterdayKey, startDateKey)) return [];
     const missedHabits = visibleHabits
       .map((h) => ({
         habit: h,
@@ -594,7 +597,7 @@ export default function TodayPage() {
     );
 
     return { habits: missedHabits, targets: missedTargets };
-  }, [isPastDate, visibleHabits, yesterdayKey, todayKey, startDateKey, yesterdayDoc, daysMap, vacationMode]);
+  }, [isPastDate, isFutureDate, visibleHabits, yesterdayKey, todayKey, startDateKey, yesterdayDoc, daysMap, vacationMode]);
 
   const handleToggleDone = async (habit, statusInfo) => {
     if (readOnly) return;
@@ -648,26 +651,22 @@ export default function TodayPage() {
       value: 0,
     });
     const todayTargets = todayDoc.targets || [];
-    if (todayTargets.length < 3) {
-      await saveTargets(todayKey, [
-        ...todayTargets,
-        {
-          id: `tgt_${crypto.randomUUID().slice(0, 8)}`,
-          title: habit.title,
-          completed: false,
-          movedFrom: yesterdayKey,
-          subtasks: [],
-        },
-      ]);
-      toast.success(`Moved "${habit.title}" to Today's targets`);
-    } else {
-      toast.info('Marked moved forward (Today already has 3 targets)');
-    }
+    await saveTargets(todayKey, [
+      ...todayTargets,
+      {
+        id: `tgt_${crypto.randomUUID().slice(0, 8)}`,
+        title: habit.title,
+        completed: false,
+        movedFrom: yesterdayKey,
+        subtasks: [],
+      },
+    ]);
+    toast.success(`Moved "${habit.title}" to Today's targets`);
   };
 
   const handleAddTarget = async (e) => {
     e.preventDefault();
-    if (readOnly || !newTargetText.trim() || targets.length >= 3) return;
+    if (readOnly || !newTargetText.trim()) return;
     const next = [
       ...targets,
       {
@@ -679,7 +678,7 @@ export default function TodayPage() {
     ];
     setNewTargetText('');
     setActiveSlotIndex(null);
-    await saveTargets(todayKey, next);
+    await saveTargets(selectedDate, next);
   };
 
   const handleToggleTarget = async (targetId) => {
@@ -687,7 +686,7 @@ export default function TodayPage() {
     const next = targets.map((t) =>
       t.id === targetId ? { ...t, completed: !t.completed } : t
     );
-    await saveTargets(todayKey, next);
+    await saveTargets(selectedDate, next);
   };
 
   const handleAddSubtask = async (targetId) => {
@@ -706,7 +705,7 @@ export default function TodayPage() {
         : t
     );
     setNewSubtaskText((prev) => ({ ...prev, [targetId]: '' }));
-    await saveTargets(todayKey, next);
+    await saveTargets(selectedDate, next);
   };
 
   const handleToggleSubtask = async (targetId, subId) => {
@@ -721,15 +720,11 @@ export default function TodayPage() {
           }
         : t
     );
-    await saveTargets(todayKey, next);
+    await saveTargets(selectedDate, next);
   };
 
   const handleMoveTargetForward = async (oldTarget) => {
     const todayTargets = todayDoc.targets || [];
-    if (todayTargets.length >= 3) {
-      toast.error('You already have 3 main targets for today.');
-      return;
-    }
     const updatedYesterday = (yesterdayDoc.targets || []).map((t) =>
       t.id === oldTarget.id ? { ...t, movedTo: todayKey } : t
     );
@@ -858,12 +853,10 @@ export default function TodayPage() {
               type="date"
               value={selectedDate}
               min={startDateKey || undefined}
-              max={todayKey}
               onChange={(e) => {
                 const val = e.target.value;
                 if (!val) return;
                 if (startDateKey && val < startDateKey) setSelectedDate(startDateKey);
-                else if (val > todayKey) setSelectedDate(todayKey);
                 else setSelectedDate(val);
               }}
               aria-label="Select date"
@@ -915,25 +908,16 @@ export default function TodayPage() {
 
                 <button
                   type="button"
-                  onClick={() => setShowTemplates((s) => !s)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  onClick={() => {
+                    setEditingHabit(null);
+                    setModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-gradient-to-r from-[#ea7b58] to-[#d96745] text-white shadow-md shadow-[#ea7b58]/30 hover:opacity-95"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-[#ea7b58]" />
-                  Templates
+                  <Plus className="w-3.5 h-3.5" />
+                  Add Habit
                 </button>
               </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingHabit(null);
-                  setModalOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-gradient-to-r from-[#ea7b58] to-[#d96745] text-white shadow-md shadow-[#ea7b58]/30 hover:opacity-95"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Add Habit
-              </button>
             </>
           )}
         </div>
@@ -951,23 +935,22 @@ export default function TodayPage() {
         </div>
       )}
 
-      {/* Templates Drawer (on button toggle) */}
-      {!readOnly && showTemplates && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {Object.entries(HABIT_TEMPLATES).map(([key, tpl]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => applyTemplate(key)}
-              className="text-left p-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--card-shadow)] hover:border-[var(--accent)] transition-all space-y-1"
-            >
-              <p className="font-semibold text-sm">{tpl.label}</p>
-              <p className="text-xs text-[var(--text-secondary)]">{tpl.description}</p>
-              <span className="inline-block text-xs font-semibold text-[var(--accent)] pt-1">
-                + Add {tpl.habits.length} habits
-              </span>
-            </button>
-          ))}
+      {/* Planning Future Date Banner */}
+      {isFutureDate && (
+        <div className="rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent-soft)]/50 px-4 py-3 flex items-center justify-between gap-3 text-xs">
+          <span className="flex items-center gap-2 text-[var(--text-secondary)]">
+            <Calendar className="w-4 h-4 text-[var(--accent)] shrink-0" />
+            <span>
+              Planning for <strong className="text-[var(--text-primary)]">{selectedDate}</strong>. Add targets and tasks ahead of time.
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setSelectedDate(todayKey)}
+            className="text-[var(--accent)] font-semibold hover:underline shrink-0"
+          >
+            Back to Today
+          </button>
         </div>
       )}
 
@@ -1029,13 +1012,13 @@ export default function TodayPage() {
           )}
 
           {/* UNIFIED TARGETS & GOALS CARD */}
-          <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--card-shadow)] p-4 sm:p-6 space-y-4">
+          <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--card-shadow)] p-4 sm:p-6 space-y-4 min-w-0 overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg sm:text-xl font-serif-display font-medium">
-                {isPastDate ? `Targets & Goals (${selectedDate})` : "Today's Main Targets & Goals"}
+                {isPastDate || isFutureDate ? `Targets & Goals (${selectedDate})` : "Today's Main Targets & Goals"}
               </h2>
               <span className="px-2.5 py-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-base)]/60 text-[11px] sm:text-xs text-[var(--text-secondary)] tabular-nums">
-                {unifiedDone} of {unifiedTotal} done{!isPastDate ? ` • ${freeSlots} slots free` : ''}
+                {unifiedDone} of {unifiedTotal} done
               </span>
             </div>
 
@@ -1043,34 +1026,46 @@ export default function TodayPage() {
               {/* Daily Targets */}
               {targets.map((t) => {
                 const tStatus = resolveTargetStatus(t, selectedDate, todayKey);
+                const isMissed = tStatus === 'missed' && !t.completed;
                 return (
                   <div
                     key={t.id}
-                    className="p-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-base)]/50 space-y-2"
+                    className={`p-3.5 rounded-2xl border transition-all space-y-2 ${
+                      t.completed
+                        ? 'border-emerald-500/35 bg-gradient-to-r from-emerald-500/12 via-emerald-500/5 to-transparent shadow-[0_6px_20px_-8px_rgba(16,185,129,0.28)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-base)]/50'
+                    }`}
                   >
                     <div className="flex items-center gap-3">
                       <button
                         type="button"
                         disabled={readOnly}
                         onClick={() => handleToggleTarget(t.id)}
-                        className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors shrink-0 ${
+                        className={`w-6 h-6 rounded-full flex items-center justify-center transition-all shrink-0 ${
                           t.completed
-                            ? 'bg-[var(--accent)] text-white'
-                            : 'border border-[var(--border-subtle)] bg-[var(--bg-muted)]'
+                            ? 'bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-sm shadow-emerald-500/30 scale-105'
+                            : 'border border-[var(--border-subtle)] bg-[var(--bg-muted)] hover:border-[var(--accent)]'
                         } ${readOnly ? 'cursor-default opacity-80' : 'cursor-pointer'}`}
                       >
                         <CheckmarkDraw checked={t.completed} reducedMotion={reducedMotion} className="w-3.5 h-3.5" />
                       </button>
                       <span
-                        className={`text-sm font-medium flex-1 ${
-                          t.completed || tStatus === 'missed'
+                        className={`text-sm font-medium flex-1 transition-colors ${
+                          isMissed
                             ? 'line-through text-[var(--text-secondary)]'
+                            : t.completed
+                            ? 'text-[var(--text-primary)]/85'
                             : ''
                         }`}
                       >
                         {t.title}
                       </span>
-                      {tStatus === 'missed' && (
+                      {t.completed && (
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/25 font-semibold shrink-0">
+                          Done ✨
+                        </span>
+                      )}
+                      {isMissed && (
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-300">
                           Missed
                         </span>
@@ -1089,7 +1084,7 @@ export default function TodayPage() {
                       {!readOnly && (
                         <button
                           type="button"
-                          onClick={() => saveTargets(todayKey, targets.filter((x) => x.id !== t.id))}
+                          onClick={() => saveTargets(selectedDate, targets.filter((x) => x.id !== t.id))}
                           aria-label="Remove target"
                           className="p-1 text-[var(--text-secondary)] hover:text-rose-500"
                         >
@@ -1114,7 +1109,7 @@ export default function TodayPage() {
                               onChange={() => handleToggleSubtask(t.id, s.id)}
                               className="accent-[var(--accent)]"
                             />
-                            <span className={s.done ? 'line-through text-[var(--text-secondary)]' : ''}>
+                            <span className={s.done ? 'text-emerald-600 dark:text-emerald-300 font-medium' : ''}>
                               {s.title}
                             </span>
                           </label>
@@ -1158,7 +1153,11 @@ export default function TodayPage() {
                 return (
                   <div
                     key={goal.id}
-                    className="p-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-base)]/50 space-y-2.5"
+                    className={`p-3.5 rounded-2xl border transition-all space-y-2.5 ${
+                      checkedToday
+                        ? 'border-emerald-500/35 bg-gradient-to-r from-emerald-500/12 via-emerald-500/5 to-transparent shadow-[0_6px_20px_-8px_rgba(16,185,129,0.25)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-base)]/50'
+                    }`}
                   >
                     <div className="flex items-center justify-between gap-2.5">
                       <button
@@ -1166,10 +1165,10 @@ export default function TodayPage() {
                         disabled={readOnly}
                         onClick={() => handleToggleGoalCheckIn(goal)}
                         aria-label={`Check in ${goal.title}`}
-                        className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                        className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-all ${
                           checkedToday
-                            ? 'bg-[#3f9468] text-white'
-                            : 'border border-[var(--border-subtle)] bg-[var(--bg-muted)]'
+                            ? 'bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-sm shadow-emerald-500/30 scale-105'
+                            : 'border border-[var(--border-subtle)] bg-[var(--bg-muted)] hover:border-[var(--accent)]'
                         } ${readOnly ? 'cursor-default opacity-80' : 'cursor-pointer'}`}
                       >
                         <CheckmarkDraw checked={checkedToday} reducedMotion={reducedMotion} className="w-3.5 h-3.5" />
@@ -1184,7 +1183,12 @@ export default function TodayPage() {
                             <Flame className="w-3 h-3" />
                             <NumberOdometer value={gStreak.current} reducedMotion={reducedMotion} />d
                           </span>
-                          {goal.status === 'completed' && (
+                          {checkedToday && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/25 font-semibold">
+                              Done ✨
+                            </span>
+                          )}
+                          {goal.status === 'completed' && !checkedToday && (
                             <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium">
                               Completed
                             </span>
@@ -1192,7 +1196,7 @@ export default function TodayPage() {
                         </div>
                         <p
                           className={`text-sm font-medium mt-0.5 ${
-                            checkedToday ? 'line-through text-[var(--text-secondary)]' : ''
+                            checkedToday ? 'text-[var(--text-primary)]/85' : ''
                           }`}
                         >
                           {goal.title}
@@ -1254,50 +1258,198 @@ export default function TodayPage() {
                 );
               })}
 
-              {/* Dashed Empty Target Slots (matching image) */}
+              {/* Unlimited Add Target */}
               {!readOnly &&
-                Array.from({ length: freeSlots }).map((_, idx) =>
-                  activeSlotIndex === idx ? (
-                    <form
-                      key={`slot-form-${idx}`}
-                      onSubmit={handleAddTarget}
-                      className="flex items-center gap-2 p-2.5 rounded-2xl border border-[var(--accent)] bg-[var(--bg-base)]/60"
-                    >
-                      <input
-                        autoFocus
-                        type="text"
-                        value={newTargetText}
-                        onChange={(e) => setNewTargetText(e.target.value)}
-                        onBlur={() => {
-                          if (!newTargetText.trim()) setActiveSlotIndex(null);
-                        }}
-                        placeholder="Type a main target..."
-                        className="flex-1 bg-transparent px-2 text-sm focus:outline-none"
-                      />
-                      <button
-                        type="submit"
-                        className="px-3 py-1 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold"
-                      >
-                        Add
-                      </button>
-                    </form>
-                  ) : (
+                (activeSlotIndex !== null ? (
+                  <form
+                    onSubmit={handleAddTarget}
+                    className="flex items-center gap-2 p-2.5 rounded-2xl border border-[var(--accent)] bg-[var(--bg-base)]/60"
+                  >
+                    <input
+                      autoFocus
+                      type="text"
+                      value={newTargetText}
+                      onChange={(e) => setNewTargetText(e.target.value)}
+                      onBlur={() => {
+                        if (!newTargetText.trim()) setActiveSlotIndex(null);
+                      }}
+                      placeholder="Type a task or target..."
+                      className="flex-1 bg-transparent px-2 text-sm focus:outline-none"
+                    />
                     <button
-                      key={`slot-btn-${idx}`}
-                      type="button"
-                      onClick={() => setActiveSlotIndex(idx)}
-                      className="w-full flex items-center gap-2.5 px-4 py-3 rounded-2xl border border-dashed border-[var(--border-subtle)] text-sm text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--text-primary)] transition-colors text-left"
+                      type="submit"
+                      className="px-3 py-1 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold"
                     >
-                      <Plus className="w-4 h-4" />
-                      <span>Add a target</span>
+                      Add
                     </button>
-                  )
-                )}
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setActiveSlotIndex(0)}
+                    className="w-full flex items-center gap-2.5 px-4 py-3 rounded-2xl border border-dashed border-[var(--border-subtle)] text-sm text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--text-primary)] transition-colors text-left"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Add a target</span>
+                  </button>
+                ))}
             </div>
           </section>
 
+          {/* REVISION QUESTIONS (Coding module — right after Main Targets & Goals) */}
+          {features.coding !== false && dueCodingRevisions.length > 0 && (
+            <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--card-shadow)] p-4 sm:p-6 space-y-3 min-w-0 overflow-hidden">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-lg sm:text-xl font-serif-display font-medium flex items-center gap-2">
+                  <Code2 className="w-4 h-4 text-[#ea7b58]" />
+                  Revision Questions ({dueCodingRevisions.length})
+                </h2>
+                {dueCodingRevisions.length > 3 && (
+                  <Link
+                    to="/coding"
+                    className="text-xs font-semibold text-[var(--accent)] hover:underline shrink-0"
+                  >
+                    View all
+                  </Link>
+                )}
+              </div>
+
+              {revisingCodingQ && (
+                <div className="p-3 rounded-2xl border border-[var(--accent)] bg-[var(--bg-base)]/80 space-y-2 text-xs">
+                  <p className="font-semibold break-words">Rate {revisingCodingQ.name}:</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { l: 'Easy', d: 7 },
+                      { l: 'Okay', d: 3 },
+                      { l: 'Hard', d: 1 },
+                    ].map((opt) => (
+                      <button
+                        key={opt.l}
+                        type="button"
+                        onClick={() => {
+                          setRevDifficultyRating(opt.l);
+                          setRevNextDate(getAdjacentDateKey(todayKey, opt.d));
+                        }}
+                        className={`px-2.5 py-1 rounded-full border ${
+                          revDifficultyRating === opt.l
+                            ? 'bg-[var(--accent)] text-white border-transparent'
+                            : 'border-[var(--border-subtle)]'
+                        }`}
+                      >
+                        {opt.l}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="date"
+                      value={revNextDate}
+                      onChange={(e) => setRevNextDate(e.target.value)}
+                      className="px-2 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await upsertCodingQuestion({
+                          ...revisingCodingQ,
+                          lastSolvedDate: todayKey,
+                          revisionDate: revNextDate,
+                          revisionHistory: [
+                            ...(revisingCodingQ.revisionHistory || []),
+                            { date: todayKey, rating: revDifficultyRating, nextDate: revNextDate },
+                          ],
+                        });
+                        setRevisingCodingQ(null);
+                        toast.success(`Revised! Next: ${revNextDate}`);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-[#3f9468] text-white font-semibold"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRevisingCodingQ(null)}
+                      className="px-2.5 py-1 rounded-lg border border-[var(--border-subtle)]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                {dueCodingRevisions.slice(0, 3).map((q) => (
+                  <div
+                    key={q.id}
+                    className="p-3 rounded-2xl bg-[var(--bg-base)]/60 border border-[var(--border-subtle)] text-xs space-y-2 min-w-0 overflow-hidden"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold break-words">{q.name}</p>
+                        <p className="text-[11px] text-[var(--text-secondary)]">
+                          {q.difficulty}
+                          {q.lastSolvedDate ? ` • Last solved: ${q.lastSolvedDate}` : ''}
+                        </p>
+                      </div>
+                      {q.link && (
+                        <a
+                          href={q.link}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="p-1.5 rounded-lg border border-[var(--border-subtle)] hover:border-[var(--accent)] shrink-0"
+                          title="Open"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      )}
+                    </div>
+                    {!readOnly && (
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRevisingCodingQ(q);
+                            setRevDifficultyRating('Okay');
+                            setRevNextDate(getAdjacentDateKey(todayKey, 3));
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium"
+                        >
+                          Revised
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            upsertCodingQuestion({
+                              ...q,
+                              revisionDate: getAdjacentDateKey(todayKey, 1),
+                            })
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-[var(--bg-muted)]"
+                        >
+                          Snooze
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            upsertCodingQuestion({
+                              ...q,
+                              revisionDate: getAdjacentDateKey(todayKey, 2),
+                            })
+                          }
+                          className="px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] text-[var(--text-secondary)]"
+                        >
+                          Skip
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* DAILY HABITS CARD */}
-          <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--card-shadow)] p-4 sm:p-6 space-y-4 sm:space-y-5">
+          <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--card-shadow)] p-4 sm:p-6 space-y-4 sm:space-y-5 min-w-0 overflow-hidden">
             <h2 className="text-lg sm:text-xl font-serif-display font-medium">Daily Habits</h2>
 
             {visibleHabits.length === 0 ? (
@@ -1329,56 +1481,24 @@ export default function TodayPage() {
                     </p>
                     {!isPastDate && (
                       <p className="text-xs text-[var(--text-secondary)]">
-                        Choose a starter template or click + Add Habit above.
+                        Click + Add Habit to build your daily rhythm.
                       </p>
                     )}
                   </div>
                 </div>
 
                 {!isPastDate && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => applyTemplate('study')}
-                      className="flex items-center gap-3 p-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-base)]/60 hover:border-[#4e8be6] transition-all text-left"
-                    >
-                      <div className="w-9 h-9 rounded-xl bg-[#4e8be6]/15 text-[#4e8be6] flex items-center justify-center shrink-0">
-                        <BookOpen className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold">Study</p>
-                        <p className="text-xs text-[var(--text-secondary)]">Template</p>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => applyTemplate('fitness')}
-                      className="flex items-center gap-3 p-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-base)]/60 hover:border-[#ea7b58] transition-all text-left"
-                    >
-                      <div className="w-9 h-9 rounded-xl bg-[#ea7b58]/15 text-[#ea7b58] flex items-center justify-center shrink-0">
-                        <Dumbbell className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold">Fitness</p>
-                        <p className="text-xs text-[var(--text-secondary)]">Template</p>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => applyTemplate('sleep')}
-                      className="flex items-center gap-3 p-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-base)]/60 hover:border-[#9e6ca1] transition-all text-left"
-                    >
-                      <div className="w-9 h-9 rounded-xl bg-[#9e6ca1]/15 text-[#9e6ca1] flex items-center justify-center shrink-0">
-                        <Moon className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold">Sleep</p>
-                        <p className="text-xs text-[var(--text-secondary)]">Template</p>
-                      </div>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingHabit(null);
+                      setModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-gradient-to-r from-[#ea7b58] to-[#d96745] text-white shadow-md shadow-[#ea7b58]/30 hover:opacity-95"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Add Habit
+                  </button>
                 )}
               </div>
             ) : (
@@ -1467,10 +1587,10 @@ export default function TodayPage() {
                   <button
                     key={d.key}
                     type="button"
-                    disabled={d.isEmptyDay}
-                    onClick={() => !d.isEmptyDay && setSelectedDate(d.key)}
+                    disabled={d.isBeforeStart}
+                    onClick={() => !d.isBeforeStart && setSelectedDate(d.key)}
                     className={`flex flex-col items-center gap-1.5 sm:gap-2 py-1 rounded-2xl transition-all ${
-                      d.isEmptyDay ? 'cursor-default opacity-45' : 'cursor-pointer hover:opacity-90'
+                      d.isBeforeStart ? 'cursor-default opacity-45' : 'cursor-pointer hover:opacity-90'
                     }`}
                   >
                     <span className="text-[11px] font-medium text-[var(--text-secondary)]">
@@ -1664,158 +1784,6 @@ export default function TodayPage() {
                     </div>
                   );
                 })}
-              </div>
-            </section>
-          )}
-
-          {/* REVISION QUESTIONS (Coding module — max 3 + View all) */}
-          {features.coding !== false && dueCodingRevisions.length > 0 && (
-            <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--card-shadow)] p-4 sm:p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-serif-display font-medium flex items-center gap-2">
-                  <Code2 className="w-4 h-4 text-[#ea7b58]" />
-                  Revision Questions ({dueCodingRevisions.length})
-                </h2>
-                {dueCodingRevisions.length > 3 && (
-                  <Link
-                    to="/coding"
-                    className="text-xs font-semibold text-[var(--accent)] hover:underline"
-                  >
-                    View all
-                  </Link>
-                )}
-              </div>
-
-              {revisingCodingQ && (
-                <div className="p-3 rounded-2xl border border-[var(--accent)] bg-[var(--bg-base)]/80 space-y-2 text-xs">
-                  <p className="font-semibold">Rate {revisingCodingQ.name}:</p>
-                  <div className="flex gap-1.5">
-                    {[
-                      { l: 'Easy', d: 7 },
-                      { l: 'Okay', d: 3 },
-                      { l: 'Hard', d: 1 },
-                    ].map((opt) => (
-                      <button
-                        key={opt.l}
-                        type="button"
-                        onClick={() => {
-                          setRevDifficultyRating(opt.l);
-                          setRevNextDate(getAdjacentDateKey(todayKey, opt.d));
-                        }}
-                        className={`px-2.5 py-1 rounded-full border ${
-                          revDifficultyRating === opt.l
-                            ? 'bg-[var(--accent)] text-white border-transparent'
-                            : 'border-[var(--border-subtle)]'
-                        }`}
-                      >
-                        {opt.l}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="date"
-                      value={revNextDate}
-                      onChange={(e) => setRevNextDate(e.target.value)}
-                      className="px-2 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
-                    />
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await upsertCodingQuestion({
-                          ...revisingCodingQ,
-                          lastSolvedDate: todayKey,
-                          revisionDate: revNextDate,
-                          revisionHistory: [
-                            ...(revisingCodingQ.revisionHistory || []),
-                            { date: todayKey, rating: revDifficultyRating, nextDate: revNextDate },
-                          ],
-                        });
-                        setRevisingCodingQ(null);
-                        toast.success(`Revised! Next: ${revNextDate}`);
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-[#3f9468] text-white font-semibold"
-                    >
-                      Save
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRevisingCodingQ(null)}
-                      className="px-2 py-1 rounded-lg border border-[var(--border-subtle)]"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <div className="space-y-2">
-                {dueCodingRevisions.slice(0, 3).map((q) => (
-                  <div
-                    key={q.id}
-                    className="p-3 rounded-2xl bg-[var(--bg-base)]/60 border border-[var(--border-subtle)] text-xs space-y-2"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="font-semibold truncate">{q.name}</p>
-                        <p className="text-[11px] text-[var(--text-secondary)]">
-                          {q.difficulty}
-                          {q.lastSolvedDate ? ` • Last solved: ${q.lastSolvedDate}` : ''}
-                        </p>
-                      </div>
-                      {q.link && (
-                        <a
-                          href={q.link}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="p-1.5 rounded-lg border border-[var(--border-subtle)] hover:border-[var(--accent)] shrink-0"
-                          title="Open"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      )}
-                    </div>
-                    {!readOnly && (
-                      <div className="flex flex-wrap gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRevisingCodingQ(q);
-                            setRevDifficultyRating('Okay');
-                            setRevNextDate(getAdjacentDateKey(todayKey, 3));
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium"
-                        >
-                          Revised
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            upsertCodingQuestion({
-                              ...q,
-                              revisionDate: getAdjacentDateKey(todayKey, 1),
-                            })
-                          }
-                          className="px-2.5 py-1 rounded-lg bg-[var(--bg-muted)]"
-                        >
-                          Snooze
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            upsertCodingQuestion({
-                              ...q,
-                              revisionDate: getAdjacentDateKey(todayKey, 2),
-                            })
-                          }
-                          className="px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] text-[var(--text-secondary)]"
-                        >
-                          Skip
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ))}
               </div>
             </section>
           )}

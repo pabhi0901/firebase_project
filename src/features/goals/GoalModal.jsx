@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Plus, Trash2 } from 'lucide-react';
 import { getPeriodBounds } from '../../lib/dates';
+import CustomSelect from '../../components/CustomSelect';
 
 export default function GoalModal({
   initialGoal = null,
@@ -118,15 +119,16 @@ export default function GoalModal({
               <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                 Timeframe
               </label>
-              <select
+              <CustomSelect
+                ariaLabel="Goal timeframe"
                 value={period}
-                onChange={(e) => handlePeriodChange(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-base)]"
-              >
-                <option value="weekly">Weekly</option>
-                <option value="monthly">Monthly</option>
-                <option value="yearly">Yearly</option>
-              </select>
+                onChange={handlePeriodChange}
+                options={[
+                  { value: 'weekly', label: 'Weekly' },
+                  { value: 'monthly', label: 'Monthly' },
+                  { value: 'yearly', label: 'Yearly' },
+                ]}
+              />
             </div>
             <div>
               <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
@@ -146,18 +148,15 @@ export default function GoalModal({
               <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                 Part of Yearly Goal (optional)
               </label>
-              <select
+              <CustomSelect
+                ariaLabel="Parent yearly goal"
                 value={parentGoalId}
-                onChange={(e) => setParentGoalId(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-base)]"
-              >
-                <option value="">Standalone monthly goal</option>
-                {yearlyGoals.map((yg) => (
-                  <option key={yg.id} value={yg.id}>
-                    {yg.title}
-                  </option>
-                ))}
-              </select>
+                onChange={setParentGoalId}
+                options={[
+                  { value: '', label: 'Standalone monthly goal' },
+                  ...yearlyGoals.map((yg) => ({ value: yg.id, label: yg.title })),
+                ]}
+              />
             </div>
           )}
 

@@ -31,8 +31,11 @@ export function extractLeetCodeSlug(url = '') {
  * based on its revisionDate and optional recurring revisionSchedule.
  */
 export function isCodingRevisionDue(q, targetDateKey) {
-  if (!q) return false;
-  if (q.lastSolvedDate === targetDateKey) return false;
+  if (!q || q.deleted) return false;
+  // Only hide for targetDateKey if it was actually marked Revised on targetDateKey
+  const revisedOnTarget = (q.revisionHistory || []).some((r) => r.date === targetDateKey);
+  if (revisedOnTarget) return false;
+
   const sched = q.revisionSchedule || {};
   const freq = sched.frequency || 'once';
   if (sched.endDate && targetDateKey > sched.endDate) return false;

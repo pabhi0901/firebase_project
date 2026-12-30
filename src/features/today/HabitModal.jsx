@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { HABIT_COLORS, WEEKDAY_LABELS } from './habitTemplates';
+import CustomSelect from '../../components/CustomSelect';
 
 export default function HabitModal({
   initialHabit = null,
@@ -105,10 +106,10 @@ export default function HabitModal({
               <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                 Type
               </label>
-              <select
+              <CustomSelect
+                ariaLabel="Habit type"
                 value={type}
-                onChange={(e) => {
-                  const val = e.target.value;
+                onChange={(val) => {
                   setType(val);
                   if (val === 'count') {
                     setTargetValue(8);
@@ -118,29 +119,30 @@ export default function HabitModal({
                     setUnit('min');
                   }
                 }}
-                className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-base)]"
-              >
-                <option value="boolean">Yes / No</option>
-                <option value="count">Count (e.g. 8 glasses)</option>
-                <option value="timer">Timer (e.g. 30 min)</option>
-                <option value="avoid">Avoid (e.g. no junk food)</option>
-              </select>
+                options={[
+                  { value: 'boolean', label: 'Yes / No' },
+                  { value: 'count', label: 'Count (e.g. 8 glasses)' },
+                  { value: 'timer', label: 'Timer (e.g. 30 min)' },
+                  { value: 'avoid', label: 'Avoid (e.g. no junk food)' },
+                ]}
+              />
             </div>
 
             <div>
               <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                 Routine
               </label>
-              <select
+              <CustomSelect
+                ariaLabel="Habit routine"
                 value={routine}
-                onChange={(e) => setRoutine(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-base)]"
-              >
-                <option value="morning">Morning</option>
-                <option value="afternoon">Afternoon</option>
-                <option value="evening">Evening</option>
-                <option value="anytime">Anytime</option>
-              </select>
+                onChange={setRoutine}
+                options={[
+                  { value: 'morning', label: 'Morning' },
+                  { value: 'afternoon', label: 'Afternoon' },
+                  { value: 'evening', label: 'Evening' },
+                  { value: 'anytime', label: 'Anytime' },
+                ]}
+              />
             </div>
           </div>
 
@@ -177,16 +179,17 @@ export default function HabitModal({
             <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
               Schedule
             </label>
-            <select
+            <CustomSelect
+              ariaLabel="Habit schedule"
               value={scheduleKind}
-              onChange={(e) => setScheduleKind(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-base)]"
-            >
-              <option value="daily">Every day</option>
-              <option value="weekdays">Chosen weekdays</option>
-              <option value="weekly_count">X times per week</option>
-              <option value="monthly_count">X times per month</option>
-            </select>
+              onChange={setScheduleKind}
+              options={[
+                { value: 'daily', label: 'Every day' },
+                { value: 'weekdays', label: 'Chosen weekdays' },
+                { value: 'weekly_count', label: 'X times per week' },
+                { value: 'monthly_count', label: 'X times per month' },
+              ]}
+            />
 
             {scheduleKind === 'weekdays' && (
               <div className="flex flex-wrap gap-1.5 mt-2">
@@ -259,40 +262,34 @@ export default function HabitModal({
               <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                 Habit stack (after)
               </label>
-              <select
+              <CustomSelect
+                ariaLabel="Habit stack"
                 value={stackAfterHabitId}
-                onChange={(e) => setStackAfterHabitId(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-base)]"
-              >
-                <option value="">None</option>
-                {habits
-                  .filter((h) => h.id !== initialHabit?.id)
-                  .map((h) => (
-                    <option key={h.id} value={h.id}>
-                      After: {h.title}
-                    </option>
-                  ))}
-              </select>
+                onChange={setStackAfterHabitId}
+                options={[
+                  { value: '', label: 'None' },
+                  ...habits
+                    .filter((h) => h.id !== initialHabit?.id)
+                    .map((h) => ({ value: h.id, label: `After: ${h.title}` })),
+                ]}
+              />
             </div>
 
             <div>
               <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                 Link to Goal (optional)
               </label>
-              <select
+              <CustomSelect
+                ariaLabel="Link to goal"
                 value={linkedGoalId}
-                onChange={(e) => setLinkedGoalId(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-base)]"
-              >
-                <option value="">None</option>
-                {goals
-                  .filter((g) => g.status === 'active' && g.progressType === 'numeric')
-                  .map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.title}
-                    </option>
-                  ))}
-              </select>
+                onChange={setLinkedGoalId}
+                options={[
+                  { value: '', label: 'None' },
+                  ...goals
+                    .filter((g) => g.status === 'active' && g.progressType === 'numeric')
+                    .map((g) => ({ value: g.id, label: g.title })),
+                ]}
+              />
             </div>
           </div>
 

@@ -1,13 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { useApp } from '../app/AppContext';
 import { toast } from 'sonner';
+import CustomSelect from './CustomSelect';
 
 export default function QuickAddModal() {
   const {
     quickAddOpen,
     setQuickAddOpen,
     todayKey,
+    selectedDate,
+    ensureDayLoaded,
     daysMap,
     upsertHabit,
     saveTargets,
@@ -16,6 +19,19 @@ export default function QuickAddModal() {
   const [kind, setKind] = useState('habit'); // habit | target
   const [title, setTitle] = useState('');
   const [routine, setRoutine] = useState('morning');
+  const [targetDate, setTargetDate] = useState(todayKey);
+
+  useEffect(() => {
+    if (quickAddOpen) {
+      setTargetDate(selectedDate && selectedDate >= todayKey ? selectedDate : todayKey);
+    }
+  }, [quickAddOpen, selectedDate, todayKey]);
+
+  useEffect(() => {
+    if (quickAddOpen && kind === 'target' && targetDate && targetDate !== todayKey) {
+      ensureDayLoaded(targetDate);
+    }
+  }, [quickAddOpen, kind, targetDate, todayKey, ensureDayLoaded]);
 
   if (!quickAddOpen) return null;
 
@@ -38,12 +54,9 @@ export default function QuickAddModal() {
         createdAt: todayKey,
       });
     } else {
-      const targets = daysMap[todayKey]?.targets || [];
-      if (targets.length >= 3) {
-        toast.error('Today already has 3 main targets.');
-        return;
-      }
-      await saveTargets(todayKey, [
+      const dateToUse = targetDate >= todayKey ? targetDate : todayKey;
+      const targets = daysMap[dateToUse]?.targets || [];
+      await saveTargets(dateToUse, [
         ...targets,
         {
           id: `tgt_${crypto.randomUUID().slice(0, 8)}`,
@@ -52,7 +65,7 @@ export default function QuickAddModal() {
           subtasks: [],
         },
       ]);
-      toast.success('Target added for today');
+      toast.success(`Target added for ${dateToUse === todayKey ? 'today' : dateToUse}`);
     }
 
     setTitle('');
@@ -114,17 +127,29 @@ export default function QuickAddModal() {
             placeholder={kind === 'habit' ? 'e.g. 10 min stretching' : 'e.g. Finish project outline'}
             className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-base)]"
           />
-          {kind === 'habit' && (
-            <select
+          {kind === 'habit' ? (
+            <CustomSelect
+              ariaLabel="Routine"
               value={routine}
-              onChange={(e) => setRoutine(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-base)]"
-            >
-              <option value="morning">Morning</option>
-              <option value="afternoon">Afternoon</option>
-              <option value="evening">Evening</option>
-              <option value="anytime">Anytime</option>
-            </select>
+              onChange={setRoutine}
+              options={[
+                { value: 'morning', label: 'Morning' },
+                { value: 'afternoon', label: 'Afternoon' },
+                { value: 'evening', label: 'Evening' },
+                { value: 'anytime', label: 'Anytime' },
+              ]}
+            />
+          ) : (
+            <label className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-base)] text-xs text-[var(--text-secondary)]">
+              <span>Date</span>
+              <input
+                type="date"
+                value={targetDate}
+                min={todayKey}
+                onChange={(e) => e.target.value && setTargetDate(e.target.value)}
+                className="bg-transparent text-[var(--text-primary)] font-medium focus:outline-none"
+              />
+            </label>
           )}
           <button
             type="submit"

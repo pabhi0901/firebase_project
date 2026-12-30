@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import {
   Sun,
@@ -20,6 +20,8 @@ import {
   Wallet,
   GraduationCap,
   Code2,
+  LayoutGrid,
+  X,
 } from 'lucide-react';
 import { useApp } from './AppContext';
 import { AvatarFanOut, TextDecode } from '../components/effects/Effects';
@@ -41,6 +43,7 @@ export default function AppShell() {
   } = useApp();
   const location = useLocation();
   const features = profile?.preferences?.features || {};
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
 
   const [installPrompt, setInstallPrompt] = useState(null);
   const [isInstalled, setIsInstalled] = useState(() => {
@@ -209,8 +212,8 @@ export default function AppShell() {
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 md:pl-62 flex flex-col min-h-screen pb-20 md:pb-6">
-        <header className="sticky top-0 z-20 bg-transparent px-4 sm:px-6 pt-3 pb-1 flex items-center justify-between gap-3">
+      <div className="flex-1 md:pl-62 flex flex-col min-h-screen min-w-0 overflow-x-hidden pb-20 md:pb-6">
+        <header className="sticky top-0 z-20 bg-transparent px-3 sm:px-6 pt-3 pb-1 flex items-center justify-between gap-2">
           <div className="min-w-0">
             {location.pathname !== '/' && (
               <h1 className="text-lg sm:text-xl font-serif-display font-semibold capitalize">
@@ -241,18 +244,16 @@ export default function AppShell() {
                   type="date"
                   value={selectedDate}
                   min={profile?.startDate || undefined}
-                  max={todayKey}
                   onChange={(e) => {
                     const val = e.target.value;
                     if (!val) return;
                     if (profile?.startDate && val < profile.startDate) setSelectedDate(profile.startDate);
-                    else if (val > todayKey) setSelectedDate(todayKey);
                     else setSelectedDate(val);
                   }}
                   aria-label="Select date"
                   className="bg-transparent focus:outline-none text-xs font-medium w-[104px]"
                 />
-                {selectedDate < todayKey && (
+                {selectedDate !== todayKey && (
                   <button
                     type="button"
                     onClick={() => setSelectedDate(todayKey)}
@@ -287,35 +288,123 @@ export default function AppShell() {
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-3">
+        <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-3 min-w-0">
           <Outlet />
         </main>
       </div>
 
-      {/* Mobile Bottom Tab Bar */}
-      <nav
-        aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md flex items-center justify-around py-1.5 px-2"
-      >
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          return (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === '/'}
-              className={({ isActive }) =>
-                `flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-medium transition-colors ${
-                  isActive ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]'
-                }`
-              }
+      {/* Mobile Bottom Dock (Clean 4 primary tabs + More sheet) */}
+      {(() => {
+        const primaryIds = ['/', '/goals', '/diary', '/coding'];
+        const primaryItems = navItems.filter((i) => primaryIds.includes(i.to)).slice(0, 4);
+        const overflowItems = navItems.filter((i) => !primaryItems.some((p) => p.to === i.to));
+        const isOverflowActive = overflowItems.some((i) =>
+          i.to === '/' ? location.pathname === '/' : location.pathname.startsWith(i.to)
+        );
+
+        return (
+          <>
+            <AnimatePresence>
+              {mobileMoreOpen && (
+                <>
+                  <motion.div
+                    initial={reducedMotion ? false : { opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={reducedMotion ? {} : { opacity: 0 }}
+                    onClick={() => setMobileMoreOpen(false)}
+                    className="md:hidden fixed inset-0 z-30 bg-black/45 backdrop-blur-xs"
+                  />
+                  <motion.div
+                    initial={reducedMotion ? false : { opacity: 0, y: 24 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reducedMotion ? {} : { opacity: 0, y: 24 }}
+                    transition={{ duration: 0.2 }}
+                    className="md:hidden fixed bottom-20 inset-x-3 z-40 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-2xl space-y-3"
+                  >
+                    <div className="flex items-center justify-between px-1">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                        More Modules
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setMobileMoreOpen(false)}
+                        aria-label="Close menu"
+                        className="p-1 rounded-full hover:bg-[var(--bg-muted)]"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {overflowItems.map((item) => {
+                        const Icon = item.icon;
+                        return (
+                          <NavLink
+                            key={item.to}
+                            to={item.to}
+                            onClick={() => setMobileMoreOpen(false)}
+                            className={({ isActive }) =>
+                              `flex items-center gap-2.5 p-3 rounded-2xl border text-xs font-medium transition-colors ${
+                                isActive
+                                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                                  : 'border-[var(--border-subtle)] bg-[var(--bg-base)]/60 text-[var(--text-primary)]'
+                              }`
+                            }
+                          >
+                            <Icon className="w-4 h-4 shrink-0" />
+                            <span>{item.label}</span>
+                          </NavLink>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                </>
+              )}
+            </AnimatePresence>
+
+            <nav
+              aria-label="Mobile navigation"
+              className="md:hidden fixed bottom-2.5 inset-x-3 z-30 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md shadow-xl flex items-center justify-around py-1.5 px-1"
             >
-              <Icon className="w-5 h-5" />
-              <span>{item.label}</span>
-            </NavLink>
-          );
-        })}
-      </nav>
+              {primaryItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.to === '/'}
+                    onClick={() => setMobileMoreOpen(false)}
+                    className={({ isActive }) =>
+                      `flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[11px] font-medium transition-colors ${
+                        isActive
+                          ? 'text-[var(--accent)] bg-[var(--accent-soft)]/60'
+                          : 'text-[var(--text-secondary)]'
+                      }`
+                    }
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span>{item.label}</span>
+                  </NavLink>
+                );
+              })}
+
+              {overflowItems.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setMobileMoreOpen((o) => !o)}
+                  className={`flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[11px] font-medium transition-colors ${
+                    mobileMoreOpen || isOverflowActive
+                      ? 'text-[var(--accent)] bg-[var(--accent-soft)]/60'
+                      : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  <LayoutGrid className="w-4 h-4" />
+                  <span>More</span>
+                </button>
+              )}
+            </nav>
+          </>
+        );
+      })()}
     </div>
   );
 }
